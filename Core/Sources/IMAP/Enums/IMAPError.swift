@@ -5,41 +5,169 @@
 import MIME
 import NIOIMAPCore
 
-/// ``IMAPClient`` throws `IMAPError`.
+/// ## Swift usage
+///
+/// ```swift
+/// let error = IMAPError.notConnected
+/// let explanation = error.description
+/// ```
+///
+/// Use the case to identify a missing connection and its description for diagnostics. The client may
+/// wrap command-handler errors, so do not assume every underlying failure reaches the caller as its
+/// original case.
+///
+/// ## Purpose
+///
+/// Connection, authentication, capability, and command failures exposed by the IMAP module.
+///
+/// ## Overview
+///
+/// Use this to distinguish local precondition failures, unsupported features, command
+/// failures, and errors originating in lower networking layers. Convenience constructors
+/// attach a capability name, command description, or server response text to the case.
+/// Equality currently compares rendered descriptions, not underlying error identities.
+///
+/// ## Protocol context
+///
+/// RFC 3501 defines `NO` and `BAD` completions and response text; RFC 5530 adds machine-readable
+/// response codes. This enum is an application error vocabulary, not a one-to-one model
+/// of all those codes. IMAPClient.execute currently turns handler/timeout errors inside
+/// its execution block into a commandFailed description, which can hide the original case.
+///
+/// See [RFC 3501, section 7.1](https://www.rfc-editor.org/rfc/rfc3501.html#section-7.1)
+/// and [RFC 5530](https://www.rfc-editor.org/rfc/rfc5530.html).
+///
+/// @Comment {
+/// BEGIN GENERATED IMAP WALKTHROUGH: Enums-IMAPError
+/// }
+///
+/// ## Walkthrough
+///
+/// ### Examples in context
+///
+/// These are independent exchanges or response excerpts. Alternative replies are not successive
+/// completions of one request. `C:` and `S:` label direction and are not wire bytes.
+///
+/// #### Example 1
+///
+/// ```imap
+/// S: A001 NO Permission denied
+/// ```
+///
+///
+/// ### Reading the syntax
+///
+/// `A001` `NO` Permission denied is a failed server completion: `A001` matches the request's
+/// tag, `NO` means the operation was refused, and Permission denied is human-readable
+/// explanation. The originating request is not shown, so this line alone does not say
+/// which mailbox (folder-like server container) or message was involved.
+///
+/// Other examples below are Swift/local failures rather than wire messages. A capability
+/// such as `IDLE` advertises an optional operation, not a folder or login credential.
+/// The timeout's `60` is seconds, not a message position, `UID`, or server response code.
+/// Brackets around a response code, when present, mark structured diagnostic metadata.
+///
+/// Wire notation: `C:` marks client output and `S:` marks server output; these labels
+/// are explanatory, not transmitted. `A001`/`A002`/etc. are arbitrary client-chosen tags
+/// echoed in completion replies, not account IDs or message numbers. A tagged `OK`
+/// confirms completion; `NO` refuses the operation; `BAD` reports an invalid/unsupported
+/// command or arguments. Text after the status explains it in the server's own words.
+/// A leading `*` is an untagged data/update marker, not success or a wildcard there.
+///
+/// ### Results and implementation notes
+///
+/// Illustrative inputs and current mappings; identifiers and server text may vary.
+///
+/// A payload-producing handler can create commandFailed(`"Permission denied"`);
+/// the outer execute method currently replaces that with a command-level failure text.
+///
+/// Missing active channel -> notConnected before a command is sent.
+/// Missing advertised `IDLE` token -> capabilityNotSupported when idle() checks support.
+/// A scheduled timeout constructs timedOut(seconds: `60`), but execute can wrap the failure
+/// before it reaches the caller. Not every public case is emitted by every operation.
+///
+/// IMAPError(existingIMAPError) preserves its case; an unrelated Error becomes underlying.
+/// Equality compares description strings, so equal descriptions do not establish that
+/// two underlying failures have the same identity or diagnostics.
+///
+/// @Comment {
+/// END GENERATED IMAP WALKTHROUGH
+/// }
 public enum IMAPError: Error, CustomStringConvertible, Equatable {
+    /// A connection already exists when a new connection is requested.
     case alreadyConnected
+
+    /// No explicit or configured authentication credentials are available.
     case authenticationCredentialNotFound
+
+    /// Authentication response encoding failed, with explanatory text.
     case authenticationEncodingFailed(_ description: String)
+
+    /// A required capability was not advertised by the server.
     case capabilityNotSupported(_ description: String)
+
+    /// A command failed, with explanatory text.
     case commandFailed(_ description: String)
+
+    /// The requested command is unsupported by this client or server.
     case commandNotSupported(_ description: String)
+
+    /// The operation requires an active connection.
     case notConnected
+
+    /// The server disconnected from the session.
     case serverDisconnected
+
+    /// The operation exceeded the associated timeout in seconds.
     case timedOut(seconds: Int64)
+
+    /// An error from NIO or another underlying layer.
     case underlying(_ error: Error)  // Wrap NIO errors
+
+    /// The server returned a response the handler did not expect.
     case unexpectedResponse(_ description: String)
 
+    /// Preserves an IMAP error or wraps an error from another layer.
+    ///
+    /// - Parameter error: The original transport, parser, or application error.
     init(_ error: Error) {
         self = error as? Self ?? .underlying(error)
     }
 
+    /// Creates an error for an unadvertised feature.
+    ///
+    /// - Parameter capability: The required capability token.
+    /// - Returns: An error containing its textual representation.
     static func capabilityNotSupported(_ capability: Capability) -> Self {
         .capabilityNotSupported("\(capability)")
     }
 
+    /// Creates an error identifying a failed command.
+    ///
+    /// - Parameter command: The command that failed.
+    /// - Returns: An error containing a readable command description.
     static func commandFailed(_ command: any IMAPCommand) -> Self {
         .commandFailed("\(command) failed")
     }
 
+    /// Creates an error identifying an unsupported command.
+    ///
+    /// - Parameter command: The command the client cannot execute.
+    /// - Returns: An error containing the command description.
     static func commandNotSupported(_ command: any IMAPCommand) -> Self {
         .commandNotSupported(command.description)
     }
 
+    /// Creates an error from server response text.
+    ///
+    /// - Parameter text: The unexpected server response.
+    /// - Returns: An error containing the human-readable server text.
     static func unexpectedResponse(_ text: ResponseText) -> Self {
         .unexpectedResponse(text.text)
     }
 
     // MARK: CustomStringConvertible
+    /// A readable representation for display and logging.
     public var description: String {
         switch self {
         case .alreadyConnected: "Already connected"
@@ -56,6 +184,12 @@ public enum IMAPError: Error, CustomStringConvertible, Equatable {
     }
 
     // MARK: Equatable
+    /// Compares the rendered descriptions of two errors.
+    ///
+    /// - Parameters:
+    ///   - lhs: The first error.
+    ///   - rhs: The second error.
+    /// - Returns: Whether their descriptions match, regardless of underlying error identity.
     public static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.description == rhs.description
     }

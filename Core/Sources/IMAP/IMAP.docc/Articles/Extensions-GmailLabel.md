@@ -1,0 +1,62 @@
+# GmailLabel walkthrough
+
+Read the concrete inputs, protocol syntax, and parsed results associated with GmailLabel.
+
+## Code connection
+
+This article accompanies ``GmailLabel`` and explains the implementation in `Core/Sources/IMAP/Extensions/GmailLabel.swift`.
+
+For API contracts, see ``GmailLabel``. Return to <doc:IMAP> to browse the other IMAP walkthroughs.
+
+## Walkthrough
+
+### Examples in context
+
+These are independent exchanges or response excerpts. Alternative replies are not successive completions of one request. `C:` and `S:` label direction and are not wire bytes.
+
+#### Example 1
+
+```imap
+S: * 2 FETCH (X-GM-LABELS (\Inbox "Work Projects"))
+```
+
+#### Example 2
+
+```imap
+S: * 2 FETCH (X-GM-LABELS ())
+```
+
+
+### Reading the syntax
+
+In * `2` `FETCH`, `2` is the message position in the selected mailbox (folder-like container),
+not a Gmail ID or `UID`. `X-GM-LABELS` is Gmail's field for the message's labels, and the
+parenthesized list contains `\Inbox` and Work Projects. Quotes make the two words one
+label; `\Inbox` names a system label. These labels are not ordinary Seen/Answered flags.
+
+Gmail exposes labels through its IMAP mailbox/folder views, so one message can appear
+in several views. `X-GM-LABELS` () means an explicitly empty label set, not no message.
+The fixture labels `\starred` and `\important` are local sample values, not commands.
+
+Wire notation: `C:` marks client output and `S:` marks server output; these labels
+are explanatory, not transmitted. `A001`/`A002`/etc. are arbitrary client-chosen tags
+echoed in completion replies, not account IDs or message numbers. A tagged `OK`
+confirms completion; `NO` refuses the operation; `BAD` reports an invalid/unsupported
+command or arguments. Text after the status explains it in the server's own words.
+A leading `*` is an untagged data/update marker, not success or a wildcard there.
+
+### Results and implementation notes
+
+Illustrative input and mapping; server text and identifiers can vary.
+
+Gmail returns two label values: a system label and a user label containing a space.
+The component bridge stores a Set<GmailLabel>; display uses makeDisplayString().
+Quoted-string delimiters belong to the wire representation, not the label's text.
+
+The label set is explicitly empty, which replaces an earlier label set during merging.
+The local testLabels fixtures contain `\starred` and `\important`; they are not a
+server discovery result and do not enumerate every Gmail system label.
+
+## References
+
+- [Gmail IMAP extensions](https://developers.google.com/workspace/gmail/imap/imap-extensions)

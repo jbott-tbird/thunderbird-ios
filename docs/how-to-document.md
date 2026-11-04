@@ -106,3 +106,27 @@ mdbook serve docs --open
 ```
 
 The `mdbook serve docs` command will serve the book at [http://localhost:3000](http://localhost:3000) and rebuild the documentation on changes. The `--open` option will open the book in your web browser and is optional.
+
+## IMAP companion and DocC articles
+
+The [IMAP companion](imap/index.html) is a static HTML guide generated from the DocC comments in `Core/Sources/IMAP` and the Markdown articles in `Core/Sources/IMAP/IMAP.docc/Articles`. The catalog's `IMAP.md` module landing page organizes all 45 articles. Swift type/extension comments start with Swift usage, preserve the abstract under a Purpose heading, and include a labelled Walkthrough section in the same attached DocC block where a detailed walkthrough exists. This lets Documentation Preview display the examples on the current symbol page. The DocC articles remain the editable source for the walkthroughs.
+
+Each struct, class, enum, protocol, and extension must start its own attached DocC comment with `## Swift usage` and a fenced Swift example, including nested types and secondary declarations in a file. Put the preserved abstract under `## Purpose` after the usage section. Label longer protocol explanations with `## Walkthrough`, nesting their subheadings beneath it. A file-wide example does not replace a declaration-specific one. Keep short usage examples in their owning Swift comments; keep long protocol walkthroughs in articles. COPY and UID COPY currently obtain their usage sections from their synchronized walkthroughs. The generator validates coverage for every type/extension declaration before rendering the companion.
+
+Usage examples must use existing APIs, explain whether they require a public call site, the IMAP module, a particular file, an existing channel/context, or an async throwing method, and distinguish constructing/tagging a command from sending it. Internal handler examples illustrate pipeline setup; they are not a replacement for the managed client lifecycle. Render checks do not prove snippets compile or execute successfully.
+
+Articles link back to relevant public API symbols using double-backtick symbol links. These links connect the conceptual content to API reference pages in DocC. Internal command/handler names stay inline code rather than links to symbols that may be absent from a public symbol graph. The internal implementation source path is included in each article. The catalog sits within the IMAP package target; no runtime resource or package dependency was added.
+
+Open `docs/imap/index.html` directly in a browser; the companion does not need a server or a Swift build. Its search, filters, stable topic/section links, and transcript copying remain available. Native article and public-symbol links are also rendered as companion topic links, and each topic links to its DocC article source.
+
+After changing Swift API comments or an article, synchronize the declaration-attached walkthrough comments and regenerate the tracked HTML from the repository root:
+
+```shell
+python3 docs/generate_imap_companion.py
+```
+
+Edit API comments in Swift and walkthrough content in the DocC articles rather than the generated HTML. The generator updates one marked walkthrough region within each file’s primary DocC block, using hidden `@Comment` directives as boundaries. It preserves the purpose abstract under Purpose and the API contracts, enforces usage-first ordering, and removes blank source lines that would detach the comment from its declaration. Do not hand-edit that generated region; change its article and rerun the generator. No detached example footer is generated. A source-editor Documentation Preview needs the walkthrough in the selected symbol’s attached comment; a separate article link or file-end comment is not a substitute for inline content. A walkthrough must show a fenced command/response or concrete input before the explanation that refers to it. Use Markdown backticks for inline IMAP keywords, arguments, numbers, ranges, identifiers, and compound syntax such as `COPYUID 777 101:102 501:502`. Leave raw wire text unchanged inside fenced transcripts. Label alternative replies as independent outcomes and include the matching command when available.
+
+To add an article, use its file-based identifier (for example, `Commands-CopyCommand.md`), add a `<doc:Commands-CopyCommand>` See Also link to the primary Swift comment as the initial synchronization location, and curate it in the module landing page's Topics section. The generator replaces that initial link with the walkthrough in the primary DocC block; later runs keep the marked region there. The generator requires exactly one walkthrough per IMAP Swift file. The catalog is the single source of walkthrough content for both DocC and the companion; the previous JSON store has been removed.
+
+The companion HTML remains local repository documentation, not a hosted DocC archive. Isolated documentation-only conversions verified that COPY and UID COPY render a Swift usage listing before their IMAP exchanges, with generation markers hidden. The Swift examples explicitly run inside an IMAPClient instance method because the command types are internal and its executor is private; they do not invent a public copy API. The examples were checked against the implementation and dependency initializer signatures, not compiled or executed against a server. Live Xcode behavior and full-package symbol resolution have not been automated. No Xcode build or package build is required just to regenerate the companion.
