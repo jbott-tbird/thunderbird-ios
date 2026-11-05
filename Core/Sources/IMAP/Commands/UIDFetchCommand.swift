@@ -8,15 +8,33 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Read identifiers and flags using mailbox UID 101, not position 101.
+/// try await select(mailbox: MailboxName("INBOX"))
 /// let messages = UIDSet(UID(rawValue: 101))
 /// let command = UIDFetchCommand(messages, attributes: [.uid, .flags])
-/// let tagged = command.tagged("A001")
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 UID FETCH 101 (UID FLAGS)
+/// // S: * 2 FETCH (UID 101 FLAGS (\Seen))
+/// // S: A001 OK FETCH completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// let fetched = try await execute(command: command)
+/// for (position, message) in fetched {
+///     print(position, message.uid as Any)
+/// }
+/// // Results are keyed by sequence number, including for UID requests.
+/// // These attributes do not request a message body.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
+/// site in the IMAP module: `let fetched = try await client.fetch(uid: messages, attributes: [.uid,
+/// .flags])`.
 ///
 /// ## Purpose
 ///

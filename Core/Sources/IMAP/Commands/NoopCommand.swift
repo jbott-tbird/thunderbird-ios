@@ -9,14 +9,31 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Poll for changes to a selected INBOX while IDLE is inactive.
+/// try await select(mailbox: MailboxName("INBOX"))
 /// let command = NoopCommand()
-/// let tagged = command.tagged("A001")
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 NOOP
+/// // S: * 9 EXISTS
+/// // S: A001 OK NOOP completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// let events = try await execute(command: command)
+/// for event in events {
+///     print(event)
+/// }
+/// // For this reply, the events include a mailbox status with messageCount 9.
+/// // An OK with no supported updates produces an empty event array.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
+/// site: `let events = try await client.noop()`; this method also rejects polling during IDLE.
 ///
 /// ## Purpose
 ///

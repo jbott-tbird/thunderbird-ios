@@ -8,14 +8,27 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting, before authenticating; LOGIN must be permitted.
+/// // Log in with fictional credentials over the existing TLS connection.
 /// let command = LoginCommand(username: "demo", password: "fictional-password")
-/// let tagged = command.tagged("A001")
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 LOGIN "demo" "fictional-password"
+/// // S: A001 OK [CAPABILITY IMAP4rev1 IDLE] Logged in
+///
+/// // Send the command and wait for completion; failures throw.
+/// let advertised = try await execute(command: command)
+/// capabilities.formUnion(advertised)
+/// // Successful completion authenticates the session and adds advertised features.
+/// // No mailbox is selected by LOGIN.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
+/// site: `try await client.login(username: "demo", password: "fictional-password")`.
 ///
 /// ## Purpose
 ///

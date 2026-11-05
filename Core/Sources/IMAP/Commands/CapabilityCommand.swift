@@ -8,14 +8,28 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting; authentication is not required.
+/// // Discover server features; this does not log in or select a mailbox.
 /// let command = CapabilityCommand()
-/// let tagged = command.tagged("A001")
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 CAPABILITY
+/// // S: * CAPABILITY IMAP4rev1 IDLE OBJECTID
+/// // S: A001 OK CAPABILITY completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// let advertised = try await execute(command: command)
+/// capabilities = Set(advertised)
+/// print(capabilities.contains(.idle))
+/// // For these replies, the cache contains IDLE and the print outputs true.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public
+/// `client.connect()` refreshes capabilities automatically; inspect `client.capabilities` afterward.
 ///
 /// ## Purpose
 ///

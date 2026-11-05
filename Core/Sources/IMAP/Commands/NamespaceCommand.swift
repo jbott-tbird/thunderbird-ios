@@ -8,14 +8,28 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating to a server advertising NAMESPACE.
+/// // Ask for mailbox namespace prefixes and hierarchy delimiters.
 /// let command = NamespaceCommand()
-/// let tagged = command.tagged("A001")
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 NAMESPACE
+/// // S: * NAMESPACE (("" "/")) NIL NIL
+/// // S: A001 OK NAMESPACE completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// let namespaces = try await execute(command: command)
+/// print(namespaces)
+/// // The result describes the personal namespace with an empty prefix and / delimiter.
+/// // This discovers naming conventions; it does not select a mailbox.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
+/// site: `let namespaces = try await client.namespace()`.
 ///
 /// ## Purpose
 ///

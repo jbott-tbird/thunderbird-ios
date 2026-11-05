@@ -11,20 +11,26 @@ For API contracts, see ``IMAPClient``. Return to <doc:IMAP> to browse the other 
 ## Swift usage
 
 ```swift
-// Inside an async throwing IMAPClient instance method,
-// after connecting and authenticating:
+// Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+// after connecting and authenticating.
+// Copy UIDs 101 through 102 from INBOX into Archive.
 try await select(mailbox: MailboxName("INBOX"))
-
+// Archive must already exist.
 let identifiers = MessageIdentifierRange<UID>(101...102)
 let messages = UIDSet(range: identifiers)
 let command = UIDCopyCommand(messages, to: MailboxName("Archive"))
 
+// Representative IMAP exchange; execute chooses the actual tag.
+// C: A001 UID COPY 101:102 "Archive"
+// S: A001 OK COPY completed
+
+// Send the command and wait for completion; failures throw.
 try await execute(command: command)
+// COPY keeps the originals in INBOX; the wrapper returns Void.
+// A server COPYUID response is not exposed as a destination-UID mapping.
 ```
 
-This is an implementation example inside `IMAPClient`, where the private `execute(command:)` method is accessible. `UIDCopyCommand` is internal to the IMAP module; there is currently no public `IMAPClient.copy` method. The session must already be connected and authenticated, and `Archive` must exist.
-
-Unlike the sequence-number form, `101...102` denotes existing UIDs in that inclusive range, not message positions `101` and `102`. Those identifiers must belong to the selected mailbox and its current `UIDVALIDITY`. Execution copies matching messages while retaining the originals, returns `Void` on success, and does not expose a `COPYUID` mapping. Constructing the command does not itself send it. The executor chooses the actual tag; the wire transcript's `A001` is illustrative.
+Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the comments label direction; they are not wire bytes. Replies and tags are illustrative. There is currently no public `IMAPClient.copy` method.
 
 ## Walkthrough
 

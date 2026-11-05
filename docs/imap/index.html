@@ -12,9 +12,22 @@
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">AuthenticateCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/AuthenticateCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-authenticatecommand-overview">Purpose &amp; usage</a><a href="#commands-authenticatecommand-examples">Walkthrough</a><a href="#commands-authenticatecommand-api">API comments</a><a href="#commands-authenticatecommand-references">References</a><a href="#commands-authenticatecommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-authenticatecommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct AuthenticateCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let command = AuthenticateCommand(.plain(&quot;demo&quot;, password: &quot;fictional-password&quot;))</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting, before authenticating; the server must support AUTH=PLAIN.</span>
+<span class="wire-line ">// Authenticate with fictional credentials over the existing TLS connection.</span>
+<span class="wire-line ">try isSupported(.saslIR)</span>
+<span class="wire-line ">let command = AuthenticateCommand(.plain(&quot;demo&quot;, password: &quot;fictional-password&quot;))</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 AUTHENTICATE PLAIN AGRlbW8AZmljdGlvbmFsLXBhc3N3b3Jk</span>
+<span class="wire-line ">// S: A001 OK [CAPABILITY IMAP4rev1 IDLE] Authenticated</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">let advertised = try await execute(command: command)</span>
+<span class="wire-line ">capabilities.formUnion(advertised)</span>
+<span class="wire-line ">// The initial response is base64 of NUL + demo + NUL + fictional-password.</span>
+<span class="wire-line ">// This logs in and merges returned capabilities; it does not select a mailbox.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call site: <code>try await client.authenticate(.plain(&quot;demo&quot;, password: &quot;fictional-password&quot;))</code>. The public method handles the capability check and LOGIN fallback.</p>
 <h4>Purpose</h4>
 <p>Authenticates using a SASL mechanism and an optional initial response.</p>
 <h4>Overview</h4>
@@ -69,14 +82,29 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting, before authenticating; the server must support AUTH=PLAIN.
+/// // Authenticate with fictional credentials over the existing TLS connection.
+/// try isSupported(.saslIR)
 /// let command = AuthenticateCommand(.plain(&quot;demo&quot;, password: &quot;fictional-password&quot;))
-/// let tagged = command.tagged(&quot;A001&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 AUTHENTICATE PLAIN AGRlbW8AZmljdGlvbmFsLXBhc3N3b3Jk
+/// // S: A001 OK [CAPABILITY IMAP4rev1 IDLE] Authenticated
+///
+/// // Send the command and wait for completion; failures throw.
+/// let advertised = try await execute(command: command)
+/// capabilities.formUnion(advertised)
+/// // The initial response is base64 of NUL + demo + NUL + fictional-password.
+/// // This logs in and merges returned capabilities; it does not select a mailbox.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
+/// site: `try await client.authenticate(.plain(&quot;demo&quot;, password: &quot;fictional-password&quot;))`. The public
+/// method handles the capability check and LOGIN fallback.
 ///
 /// ## Purpose
 ///
@@ -204,9 +232,22 @@ struct AuthenticateCommand: IMAPCommand {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">CapabilityCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/CapabilityCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-capabilitycommand-overview">Purpose &amp; usage</a><a href="#commands-capabilitycommand-examples">Walkthrough</a><a href="#commands-capabilitycommand-api">API comments</a><a href="#commands-capabilitycommand-references">References</a><a href="#commands-capabilitycommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-capabilitycommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct CapabilityCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let command = CapabilityCommand()</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting; authentication is not required.</span>
+<span class="wire-line ">// Discover server features; this does not log in or select a mailbox.</span>
+<span class="wire-line ">let command = CapabilityCommand()</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 CAPABILITY</span>
+<span class="wire-line ">// S: * CAPABILITY IMAP4rev1 IDLE OBJECTID</span>
+<span class="wire-line ">// S: A001 OK CAPABILITY completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">let advertised = try await execute(command: command)</span>
+<span class="wire-line ">capabilities = Set(advertised)</span>
+<span class="wire-line ">print(capabilities.contains(.idle))</span>
+<span class="wire-line ">// For these replies, the cache contains IDLE and the print outputs true.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. Public <code>client.connect()</code> refreshes capabilities automatically; inspect <code>client.capabilities</code> afterward.</p>
 <h4>Purpose</h4>
 <p>Requests the feature tokens advertised by the server.</p>
 <h4>Overview</h4>
@@ -280,14 +321,28 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting; authentication is not required.
+/// // Discover server features; this does not log in or select a mailbox.
 /// let command = CapabilityCommand()
-/// let tagged = command.tagged(&quot;A001&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 CAPABILITY
+/// // S: * CAPABILITY IMAP4rev1 IDLE OBJECTID
+/// // S: A001 OK CAPABILITY completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// let advertised = try await execute(command: command)
+/// capabilities = Set(advertised)
+/// print(capabilities.contains(.idle))
+/// // For these replies, the cache contains IDLE and the print outputs true.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public
+/// `client.connect()` refreshes capabilities automatically; inspect `client.capabilities` afterward.
 ///
 /// ## Purpose
 ///
@@ -492,18 +547,24 @@ class CapabilityHandler: IMAPCommandHandler, @unchecked Sendable {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">CopyCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/CopyCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-copycommand-overview">Purpose &amp; usage</a><a href="#commands-copycommand-examples">Walkthrough</a><a href="#commands-copycommand-api">API comments</a><a href="#commands-copycommand-references">References</a><a href="#commands-copycommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-copycommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct CopyCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method,</span>
-<span class="wire-line ">// after connecting and authenticating:</span>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating.</span>
+<span class="wire-line ">// Copy positions 2 through 3 from INBOX into Archive.</span>
 <span class="wire-line ">try await select(mailbox: MailboxName(&quot;INBOX&quot;))</span>
-<span class="wire-line "></span>
+<span class="wire-line ">// Archive must already exist.</span>
 <span class="wire-line ">let positions = MessageIdentifierRange&lt;SequenceNumber&gt;(2...3)</span>
 <span class="wire-line ">let messages = SequenceSet(range: positions)</span>
 <span class="wire-line ">let command = CopyCommand(messages, to: MailboxName(&quot;Archive&quot;))</span>
 <span class="wire-line "></span>
-<span class="wire-line ">try await execute(command: command)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>This is an implementation example inside <code>IMAPClient</code>, where the private <code>execute(command:)</code> method is accessible. <code>CopyCommand</code> is internal to the IMAP module; there is currently no public <code>IMAPClient.copy</code> method for account or UI code to call.</p>
-<p>The code opens <code>INBOX</code> as the source mailbox, constructs the inclusive sequence-number range <code>2...3</code>, and executes a copy into the existing mailbox <code>Archive</code>. The originals remain in <code>INBOX</code>. The destination must exist, and the session must already be connected and authenticated. Creating <code>CopyCommand</code> alone does not contact the server; <code>execute(command:)</code> sends it and waits for completion, returning <code>Void</code> or throwing on failure.</p>
-<p>The executor assigns the actual command tag. <code>A001</code> in the protocol examples below is an illustrative tag, not a fixed value from this Swift example.</p>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 COPY 2:3 &quot;Archive&quot;</span>
+<span class="wire-line ">// S: A001 OK COPY completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">try await execute(command: command)</span>
+<span class="wire-line ">// COPY keeps the originals in INBOX; the wrapper returns Void.</span>
+<span class="wire-line ">// A server COPYUID response is not exposed as a destination-UID mapping.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. There is currently no public <code>IMAPClient.copy</code> method.</p>
 <h4>Purpose</h4>
 <p>Copies messages identified by sequence number to another mailbox.</p>
 <h4>Overview</h4>
@@ -516,18 +577,24 @@ class CapabilityHandler: IMAPCommandHandler, @unchecked Sendable {
 <p>This article accompanies <a href="#imapclient"><code>IMAPClient</code></a> and explains the implementation in <code>Core/Sources/IMAP/Commands/CopyCommand.swift</code>.</p>
 <p>For API contracts, see <a href="#imapclient"><code>IMAPClient</code></a>. Return to <a href="#start">IMAP walkthroughs</a> to browse the other IMAP walkthroughs.</p>
 <h3>Swift usage</h3>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method,</span>
-<span class="wire-line ">// after connecting and authenticating:</span>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating.</span>
+<span class="wire-line ">// Copy positions 2 through 3 from INBOX into Archive.</span>
 <span class="wire-line ">try await select(mailbox: MailboxName(&quot;INBOX&quot;))</span>
-<span class="wire-line "></span>
+<span class="wire-line ">// Archive must already exist.</span>
 <span class="wire-line ">let positions = MessageIdentifierRange&lt;SequenceNumber&gt;(2...3)</span>
 <span class="wire-line ">let messages = SequenceSet(range: positions)</span>
 <span class="wire-line ">let command = CopyCommand(messages, to: MailboxName(&quot;Archive&quot;))</span>
 <span class="wire-line "></span>
-<span class="wire-line ">try await execute(command: command)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>This is an implementation example inside <code>IMAPClient</code>, where the private <code>execute(command:)</code> method is accessible. <code>CopyCommand</code> is internal to the IMAP module; there is currently no public <code>IMAPClient.copy</code> method for account or UI code to call.</p>
-<p>The code opens <code>INBOX</code> as the source mailbox, constructs the inclusive sequence-number range <code>2...3</code>, and executes a copy into the existing mailbox <code>Archive</code>. The originals remain in <code>INBOX</code>. The destination must exist, and the session must already be connected and authenticated. Creating <code>CopyCommand</code> alone does not contact the server; <code>execute(command:)</code> sends it and waits for completion, returning <code>Void</code> or throwing on failure.</p>
-<p>The executor assigns the actual command tag. <code>A001</code> in the protocol examples below is an illustrative tag, not a fixed value from this Swift example.</p>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 COPY 2:3 &quot;Archive&quot;</span>
+<span class="wire-line ">// S: A001 OK COPY completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">try await execute(command: command)</span>
+<span class="wire-line ">// COPY keeps the originals in INBOX; the wrapper returns Void.</span>
+<span class="wire-line ">// A server COPYUID response is not exposed as a destination-UID mapping.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. There is currently no public <code>IMAPClient.copy</code> method.</p>
 <h3>Walkthrough</h3>
 <h4>Copy messages into another mailbox</h4>
 <div class="transcript"><span class="code-language">IMAP</span><pre><code class="language-imap"><span class="wire-line client">C: A001 COPY 2:3 &quot;Archive&quot;</span>
@@ -575,29 +642,30 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
-/// // Inside an async throwing IMAPClient instance method,
-/// // after connecting and authenticating:
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Copy positions 2 through 3 from INBOX into Archive.
 /// try await select(mailbox: MailboxName(&quot;INBOX&quot;))
-///
+/// // Archive must already exist.
 /// let positions = MessageIdentifierRange&lt;SequenceNumber&gt;(2...3)
 /// let messages = SequenceSet(range: positions)
 /// let command = CopyCommand(messages, to: MailboxName(&quot;Archive&quot;))
 ///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 COPY 2:3 &quot;Archive&quot;
+/// // S: A001 OK COPY completed
+///
+/// // Send the command and wait for completion; failures throw.
 /// try await execute(command: command)
+/// // COPY keeps the originals in INBOX; the wrapper returns Void.
+/// // A server COPYUID response is not exposed as a destination-UID mapping.
 /// ```
 ///
-/// This is an implementation example inside `IMAPClient`, where the private `execute(command:)` method
-/// is accessible. `CopyCommand` is internal to the IMAP module; there is currently no public
-/// `IMAPClient.copy` method for account or UI code to call.
-///
-/// The code opens `INBOX` as the source mailbox, constructs the inclusive sequence-number range
-/// `2...3`, and executes a copy into the existing mailbox `Archive`. The originals remain in `INBOX`.
-/// The destination must exist, and the session must already be connected and authenticated. Creating
-/// `CopyCommand` alone does not contact the server; `execute(command:)` sends it and waits for
-/// completion, returning `Void` or throwing on failure.
-///
-/// The executor assigns the actual command tag. `A001` in the protocol examples below is an
-/// illustrative tag, not a fixed value from this Swift example.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. There is
+/// currently no public `IMAPClient.copy` method.
 ///
 /// ## Purpose
 ///
@@ -728,9 +796,19 @@ struct CopyCommand: IMAPCommand {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">CreateCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/CreateCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-createcommand-overview">Purpose &amp; usage</a><a href="#commands-createcommand-examples">Walkthrough</a><a href="#commands-createcommand-api">API comments</a><a href="#commands-createcommand-references">References</a><a href="#commands-createcommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-createcommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct CreateCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let command = CreateCommand(MailboxName(&quot;Projects&quot;))</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating.</span>
+<span class="wire-line ">// Create a new folder named Projects.</span>
+<span class="wire-line ">let command = CreateCommand(MailboxName(&quot;Projects&quot;))</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 CREATE &quot;Projects&quot;</span>
+<span class="wire-line ">// S: A001 OK CREATE completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">try await execute(command: command)</span>
+<span class="wire-line ">// Projects now exists; no mailbox object is returned.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call site: <code>try await client.create(mailbox: MailboxName(&quot;Projects&quot;))</code>.</p>
 <h4>Purpose</h4>
 <p>Creates a mailbox with optional extension parameters.</p>
 <h4>Overview</h4>
@@ -785,14 +863,25 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Create a new folder named Projects.
 /// let command = CreateCommand(MailboxName(&quot;Projects&quot;))
-/// let tagged = command.tagged(&quot;A001&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 CREATE &quot;Projects&quot;
+/// // S: A001 OK CREATE completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// try await execute(command: command)
+/// // Projects now exists; no mailbox object is returned.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
+/// site: `try await client.create(mailbox: MailboxName(&quot;Projects&quot;))`.
 ///
 /// ## Purpose
 ///
@@ -913,9 +1002,19 @@ struct CreateCommand: IMAPCommand {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">DeleteCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/DeleteCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-deletecommand-overview">Purpose &amp; usage</a><a href="#commands-deletecommand-examples">Walkthrough</a><a href="#commands-deletecommand-api">API comments</a><a href="#commands-deletecommand-references">References</a><a href="#commands-deletecommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-deletecommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct DeleteCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let command = DeleteCommand(MailboxName(&quot;Old Projects&quot;))</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating.</span>
+<span class="wire-line ">// Delete the existing Old Projects mailbox and its contents.</span>
+<span class="wire-line ">let command = DeleteCommand(MailboxName(&quot;Old Projects&quot;))</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 DELETE &quot;Old Projects&quot;</span>
+<span class="wire-line ">// S: A001 OK DELETE completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">try await execute(command: command)</span>
+<span class="wire-line ">// The mailbox is removed; this operation returns Void.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call site: <code>try await client.delete(mailbox: MailboxName(&quot;Old Projects&quot;))</code>.</p>
 <h4>Purpose</h4>
 <p>Deletes a mailbox; this does not remove its name from the subscription list.</p>
 <h4>Overview</h4>
@@ -968,14 +1067,25 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Delete the existing Old Projects mailbox and its contents.
 /// let command = DeleteCommand(MailboxName(&quot;Old Projects&quot;))
-/// let tagged = command.tagged(&quot;A001&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 DELETE &quot;Old Projects&quot;
+/// // S: A001 OK DELETE completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// try await execute(command: command)
+/// // The mailbox is removed; this operation returns Void.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
+/// site: `try await client.delete(mailbox: MailboxName(&quot;Old Projects&quot;))`.
 ///
 /// ## Purpose
 ///
@@ -1090,9 +1200,24 @@ struct DeleteCommand: IMAPCommand {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">ExamineCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/ExamineCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-examinecommand-overview">Purpose &amp; usage</a><a href="#commands-examinecommand-examples">Walkthrough</a><a href="#commands-examinecommand-api">API comments</a><a href="#commands-examinecommand-references">References</a><a href="#commands-examinecommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-examinecommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct ExamineCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let command = ExamineCommand(MailboxName(&quot;INBOX&quot;))</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating.</span>
+<span class="wire-line ">// Open INBOX read-only; later FETCH operations use this mailbox.</span>
+<span class="wire-line ">let command = ExamineCommand(MailboxName(&quot;INBOX&quot;))</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 EXAMINE &quot;INBOX&quot;</span>
+<span class="wire-line ">// S: * 8 EXISTS</span>
+<span class="wire-line ">// S: * OK [UIDVALIDITY 777] UIDs valid</span>
+<span class="wire-line ">// S: A001 OK [READ-ONLY] EXAMINE completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">let status = try await execute(command: command)</span>
+<span class="wire-line ">print(status.messageCount as Any)</span>
+<span class="wire-line ">print(status.uidValidity as Any)</span>
+<span class="wire-line ">// For these replies, messageCount is 8 and uidValidity is 777.</span>
+<span class="wire-line ">// The shared collector does not expose the READ-ONLY response code.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call site: <code>let status = try await client.examine(mailbox: MailboxName(&quot;INBOX&quot;))</code>.</p>
 <h4>Purpose</h4>
 <p>Selects a mailbox for read-only access and collects its initial status.</p>
 <h4>Overview</h4>
@@ -1145,14 +1270,30 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Open INBOX read-only; later FETCH operations use this mailbox.
 /// let command = ExamineCommand(MailboxName(&quot;INBOX&quot;))
-/// let tagged = command.tagged(&quot;A001&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 EXAMINE &quot;INBOX&quot;
+/// // S: * 8 EXISTS
+/// // S: * OK [UIDVALIDITY 777] UIDs valid
+/// // S: A001 OK [READ-ONLY] EXAMINE completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// let status = try await execute(command: command)
+/// print(status.messageCount as Any)
+/// print(status.uidValidity as Any)
+/// // For these replies, messageCount is 8 and uidValidity is 777.
+/// // The shared collector does not expose the READ-ONLY response code.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
+/// site: `let status = try await client.examine(mailbox: MailboxName(&quot;INBOX&quot;))`.
 ///
 /// ## Purpose
 ///
@@ -1268,11 +1409,28 @@ typealias ExamineHandler = SelectHandler
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">FetchCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/FetchCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-fetchcommand-overview">Purpose &amp; usage</a><a href="#commands-fetchcommand-examples">Walkthrough</a><a href="#commands-fetchcommand-api">API comments</a><a href="#commands-fetchcommand-references">References</a><a href="#commands-fetchcommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-fetchcommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct FetchCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let positions = MessageIdentifierRange&lt;SequenceNumber&gt;(2...3)</span>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating.</span>
+<span class="wire-line ">// Read identifiers and flags using current message positions 2 through 3.</span>
+<span class="wire-line ">try await select(mailbox: MailboxName(&quot;INBOX&quot;))</span>
+<span class="wire-line ">let positions = MessageIdentifierRange&lt;SequenceNumber&gt;(2...3)</span>
 <span class="wire-line ">let messages = SequenceSet(range: positions)</span>
 <span class="wire-line ">let command = FetchCommand(messages, attributes: [.uid, .flags])</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 FETCH 2:3 (UID FLAGS)</span>
+<span class="wire-line ">// S: * 2 FETCH (UID 101 FLAGS (\Seen))</span>
+<span class="wire-line ">// S: * 3 FETCH (UID 102 FLAGS ())</span>
+<span class="wire-line ">// S: A001 OK FETCH completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">let fetched = try await execute(command: command)</span>
+<span class="wire-line ">for (position, message) in fetched {</span>
+<span class="wire-line ">    print(position, message.uid as Any)</span>
+<span class="wire-line ">}</span>
+<span class="wire-line ">// Results are keyed by sequence number, including for UID requests.</span>
+<span class="wire-line ">// These attributes do not request a message body.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call site in the IMAP module: <code>let fetched = try await client.fetch(messages, attributes: [.uid, .flags])</code>.</p>
 <h4>Purpose</h4>
 <p>Fetches attributes and body data for messages identified by sequence number.</p>
 <h4>Overview</h4>
@@ -1349,16 +1507,35 @@ import NIOIMAPCore
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Read identifiers and flags using current message positions 2 through 3.
+/// try await select(mailbox: MailboxName(&quot;INBOX&quot;))
 /// let positions = MessageIdentifierRange&lt;SequenceNumber&gt;(2...3)
 /// let messages = SequenceSet(range: positions)
 /// let command = FetchCommand(messages, attributes: [.uid, .flags])
-/// let tagged = command.tagged(&quot;A001&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 FETCH 2:3 (UID FLAGS)
+/// // S: * 2 FETCH (UID 101 FLAGS (\Seen))
+/// // S: * 3 FETCH (UID 102 FLAGS ())
+/// // S: A001 OK FETCH completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// let fetched = try await execute(command: command)
+/// for (position, message) in fetched {
+///     print(position, message.uid as Any)
+/// }
+/// // Results are keyed by sequence number, including for UID requests.
+/// // These attributes do not request a message body.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
+/// site in the IMAP module: `let fetched = try await client.fetch(messages, attributes: [.uid,
+/// .flags])`.
 ///
 /// ## Purpose
 ///
@@ -1613,10 +1790,21 @@ class FetchHandler: IMAPCommandHandler, @unchecked Sendable {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">IMAPCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/IMAPCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-imapcommand-overview">Purpose &amp; usage</a><a href="#commands-imapcommand-examples">Walkthrough</a><a href="#commands-imapcommand-api">API comments</a><a href="#commands-imapcommand-references">References</a><a href="#commands-imapcommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-imapcommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>protocol IMAPCommand: CustomStringConvertible, Equatable where Result: Sendable</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">func wireCommand&lt;C: IMAPCommand&gt;(_ command: C) -&gt; TaggedCommand {</span>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside the IMAP module: preview the wire representation without sending it.</span>
+<span class="wire-line ">func wireCommand&lt;C: IMAPCommand&gt;(_ command: C) -&gt; TaggedCommand {</span>
 <span class="wire-line ">    command.tagged(&quot;A001&quot;)</span>
 <span class="wire-line ">}</span>
-<span class="wire-line ">let wire = wireCommand(CapabilityCommand())</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<span class="wire-line ">let wire = wireCommand(CapabilityCommand())</span>
+<span class="wire-line ">// Encodes as: A001 CAPABILITY followed by CRLF.</span>
+<span class="wire-line ">// A001 identifies this request in the server&#x27;s tagged completion.</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Separately, inside an async throwing IMAPClient instance method</span>
+<span class="wire-line ">// in IMAPClient.swift, after connecting:</span>
+<span class="wire-line ">let advertised = try await execute(command: CapabilityCommand())</span>
+<span class="wire-line ">// Representative replies (the executor assigns its own request tag):</span>
+<span class="wire-line ">// S: * CAPABILITY IMAP4rev1 IDLE</span>
+<span class="wire-line ">// S: A001 OK CAPABILITY completed</span>
+<span class="wire-line ">print(advertised.contains(.idle)) // true for these replies</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
 <p>Inside the IMAP module, a generic helper can accept any conforming command while retaining its typed result/handler contract. Tagging alone does not send the command.</p>
 <h4>Purpose</h4>
 <p>A typed IMAP command that pairs its wire representation with a response handler.</p>
@@ -1760,10 +1948,21 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside the IMAP module: preview the wire representation without sending it.
 /// func wireCommand&lt;C: IMAPCommand&gt;(_ command: C) -&gt; TaggedCommand {
 ///     command.tagged(&quot;A001&quot;)
 /// }
 /// let wire = wireCommand(CapabilityCommand())
+/// // Encodes as: A001 CAPABILITY followed by CRLF.
+/// // A001 identifies this request in the server&#x27;s tagged completion.
+///
+/// // Separately, inside an async throwing IMAPClient instance method
+/// // in IMAPClient.swift, after connecting:
+/// let advertised = try await execute(command: CapabilityCommand())
+/// // Representative replies (the executor assigns its own request tag):
+/// // S: * CAPABILITY IMAP4rev1 IDLE
+/// // S: A001 OK CAPABILITY completed
+/// print(advertised.contains(.idle)) // true for these replies
 /// ```
 ///
 /// Inside the IMAP module, a generic helper can accept any conforming command while retaining its typed
@@ -2179,9 +2378,24 @@ extension TaggedResponse.State {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">ListCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/ListCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-listcommand-overview">Purpose &amp; usage</a><a href="#commands-listcommand-examples">Walkthrough</a><a href="#commands-listcommand-api">API comments</a><a href="#commands-listcommand-references">References</a><a href="#commands-listcommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-listcommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct ListCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let command = ListCommand(wildcard: &quot;*&quot;)</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating.</span>
+<span class="wire-line ">// List all hierarchy levels; omit return options for this basic exchange.</span>
+<span class="wire-line ">let command = ListCommand(options: [], wildcard: &quot;*&quot;)</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 LIST &quot;&quot; &quot;*&quot;</span>
+<span class="wire-line ">// S: * LIST (\HasNoChildren) &quot;/&quot; &quot;INBOX&quot;</span>
+<span class="wire-line ">// S: A001 OK LIST completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">let mailboxes = try await execute(command: command)</span>
+<span class="wire-line ">for (mailbox, status) in mailboxes {</span>
+<span class="wire-line ">    print(mailbox, status as Any)</span>
+<span class="wire-line ">}</span>
+<span class="wire-line ">// For this reply, one mailbox is returned; its optional status is nil.</span>
+<span class="wire-line ">// LIST discovers folders without selecting one for message operations.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call site: <code>let mailboxes = try await client.list(wildcard: &quot;*&quot;)</code>. The public method uses the default subscription and status return options, so its request is richer than this basic LIST.</p>
 <h4>Purpose</h4>
 <p>Lists mailboxes and requests subscription information and message counts.</p>
 <h4>Overview</h4>
@@ -2284,14 +2498,31 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
-/// let command = ListCommand(wildcard: &quot;*&quot;)
-/// let tagged = command.tagged(&quot;A001&quot;)
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // List all hierarchy levels; omit return options for this basic exchange.
+/// let command = ListCommand(options: [], wildcard: &quot;*&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 LIST &quot;&quot; &quot;*&quot;
+/// // S: * LIST (\HasNoChildren) &quot;/&quot; &quot;INBOX&quot;
+/// // S: A001 OK LIST completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// let mailboxes = try await execute(command: command)
+/// for (mailbox, status) in mailboxes {
+///     print(mailbox, status as Any)
+/// }
+/// // For this reply, one mailbox is returned; its optional status is nil.
+/// // LIST discovers folders without selecting one for message operations.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
+/// site: `let mailboxes = try await client.list(wildcard: &quot;*&quot;)`. The public method uses the default
+/// subscription and status return options, so its request is richer than this basic LIST.
 ///
 /// ## Purpose
 ///
@@ -2596,9 +2827,21 @@ extension MailboxPatterns {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">LoginCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/LoginCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-logincommand-overview">Purpose &amp; usage</a><a href="#commands-logincommand-examples">Walkthrough</a><a href="#commands-logincommand-api">API comments</a><a href="#commands-logincommand-references">References</a><a href="#commands-logincommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-logincommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct LoginCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let command = LoginCommand(username: &quot;demo&quot;, password: &quot;fictional-password&quot;)</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting, before authenticating; LOGIN must be permitted.</span>
+<span class="wire-line ">// Log in with fictional credentials over the existing TLS connection.</span>
+<span class="wire-line ">let command = LoginCommand(username: &quot;demo&quot;, password: &quot;fictional-password&quot;)</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 LOGIN &quot;demo&quot; &quot;fictional-password&quot;</span>
+<span class="wire-line ">// S: A001 OK [CAPABILITY IMAP4rev1 IDLE] Logged in</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">let advertised = try await execute(command: command)</span>
+<span class="wire-line ">capabilities.formUnion(advertised)</span>
+<span class="wire-line ">// Successful completion authenticates the session and adds advertised features.</span>
+<span class="wire-line ">// No mailbox is selected by LOGIN.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call site: <code>try await client.login(username: &quot;demo&quot;, password: &quot;fictional-password&quot;)</code>.</p>
 <h4>Purpose</h4>
 <p>Authenticates with the IMAP <code>LOGIN</code> command using a username and password.</p>
 <h4>Overview</h4>
@@ -2648,14 +2891,27 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting, before authenticating; LOGIN must be permitted.
+/// // Log in with fictional credentials over the existing TLS connection.
 /// let command = LoginCommand(username: &quot;demo&quot;, password: &quot;fictional-password&quot;)
-/// let tagged = command.tagged(&quot;A001&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 LOGIN &quot;demo&quot; &quot;fictional-password&quot;
+/// // S: A001 OK [CAPABILITY IMAP4rev1 IDLE] Logged in
+///
+/// // Send the command and wait for completion; failures throw.
+/// let advertised = try await execute(command: command)
+/// capabilities.formUnion(advertised)
+/// // Successful completion authenticates the session and adds advertised features.
+/// // No mailbox is selected by LOGIN.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
+/// site: `try await client.login(username: &quot;demo&quot;, password: &quot;fictional-password&quot;)`.
 ///
 /// ## Purpose
 ///
@@ -2767,10 +3023,26 @@ struct LoginCommand: IMAPCommand {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">MoveCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/MoveCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-movecommand-overview">Purpose &amp; usage</a><a href="#commands-movecommand-examples">Walkthrough</a><a href="#commands-movecommand-api">API comments</a><a href="#commands-movecommand-references">References</a><a href="#commands-movecommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-movecommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct MoveCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let messages = SequenceSet(SequenceNumber(rawValue: 2))</span>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating.</span>
+<span class="wire-line ">// Move position 2 from INBOX into Archive.</span>
+<span class="wire-line ">try await select(mailbox: MailboxName(&quot;INBOX&quot;))</span>
+<span class="wire-line ">// The server must advertise MOVE; Archive must already exist.</span>
+<span class="wire-line ">try isSupported(Capability(rawValue: &quot;MOVE&quot;)!)</span>
+<span class="wire-line ">let messages = SequenceSet(SequenceNumber(rawValue: 2))</span>
 <span class="wire-line ">let command = MoveCommand(messages, to: MailboxName(&quot;Archive&quot;))</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 MOVE 2 &quot;Archive&quot;</span>
+<span class="wire-line ">// S: * 2 EXPUNGE</span>
+<span class="wire-line ">// S: A001 OK MOVE completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">try await execute(command: command)</span>
+<span class="wire-line ">// MOVE removes source messages; the wrapper returns Void on accepted completion.</span>
+<span class="wire-line ">// The current void handler can reject the EXPUNGE update above, causing a throw</span>
+<span class="wire-line ">// even if the server moved the message; reconcile before retrying.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. There is currently no public <code>IMAPClient.move</code> method.</p>
 <h4>Purpose</h4>
 <p>Moves messages identified by sequence number into another mailbox.</p>
 <h4>Overview</h4>
@@ -2827,15 +3099,32 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Move position 2 from INBOX into Archive.
+/// try await select(mailbox: MailboxName(&quot;INBOX&quot;))
+/// // The server must advertise MOVE; Archive must already exist.
+/// try isSupported(Capability(rawValue: &quot;MOVE&quot;)!)
 /// let messages = SequenceSet(SequenceNumber(rawValue: 2))
 /// let command = MoveCommand(messages, to: MailboxName(&quot;Archive&quot;))
-/// let tagged = command.tagged(&quot;A001&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 MOVE 2 &quot;Archive&quot;
+/// // S: * 2 EXPUNGE
+/// // S: A001 OK MOVE completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// try await execute(command: command)
+/// // MOVE removes source messages; the wrapper returns Void on accepted completion.
+/// // The current void handler can reject the EXPUNGE update above, causing a throw
+/// // even if the server moved the message; reconcile before retrying.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. There is
+/// currently no public `IMAPClient.move` method.
 ///
 /// ## Purpose
 ///
@@ -2962,9 +3251,22 @@ struct MoveCommand: IMAPCommand {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">NamespaceCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/NamespaceCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-namespacecommand-overview">Purpose &amp; usage</a><a href="#commands-namespacecommand-examples">Walkthrough</a><a href="#commands-namespacecommand-api">API comments</a><a href="#commands-namespacecommand-references">References</a><a href="#commands-namespacecommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-namespacecommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct NamespaceCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let command = NamespaceCommand()</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating to a server advertising NAMESPACE.</span>
+<span class="wire-line ">// Ask for mailbox namespace prefixes and hierarchy delimiters.</span>
+<span class="wire-line ">let command = NamespaceCommand()</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 NAMESPACE</span>
+<span class="wire-line ">// S: * NAMESPACE ((&quot;&quot; &quot;/&quot;)) NIL NIL</span>
+<span class="wire-line ">// S: A001 OK NAMESPACE completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">let namespaces = try await execute(command: command)</span>
+<span class="wire-line ">print(namespaces)</span>
+<span class="wire-line ">// The result describes the personal namespace with an empty prefix and / delimiter.</span>
+<span class="wire-line ">// This discovers naming conventions; it does not select a mailbox.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call site: <code>let namespaces = try await client.namespace()</code>.</p>
 <h4>Purpose</h4>
 <p>Discovers personal, shared, and other-user mailbox namespaces.</p>
 <h4>Overview</h4>
@@ -3064,14 +3366,28 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating to a server advertising NAMESPACE.
+/// // Ask for mailbox namespace prefixes and hierarchy delimiters.
 /// let command = NamespaceCommand()
-/// let tagged = command.tagged(&quot;A001&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 NAMESPACE
+/// // S: * NAMESPACE ((&quot;&quot; &quot;/&quot;)) NIL NIL
+/// // S: A001 OK NAMESPACE completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// let namespaces = try await execute(command: command)
+/// print(namespaces)
+/// // The result describes the personal namespace with an empty prefix and / delimiter.
+/// // This discovers naming conventions; it does not select a mailbox.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
+/// site: `let namespaces = try await client.namespace()`.
 ///
 /// ## Purpose
 ///
@@ -3347,9 +3663,25 @@ private extension NamespaceDescription {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">NoopCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/NoopCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-noopcommand-overview">Purpose &amp; usage</a><a href="#commands-noopcommand-examples">Walkthrough</a><a href="#commands-noopcommand-api">API comments</a><a href="#commands-noopcommand-references">References</a><a href="#commands-noopcommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-noopcommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct NoopCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let command = NoopCommand()</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating.</span>
+<span class="wire-line ">// Poll for changes to a selected INBOX while IDLE is inactive.</span>
+<span class="wire-line ">try await select(mailbox: MailboxName(&quot;INBOX&quot;))</span>
+<span class="wire-line ">let command = NoopCommand()</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 NOOP</span>
+<span class="wire-line ">// S: * 9 EXISTS</span>
+<span class="wire-line ">// S: A001 OK NOOP completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">let events = try await execute(command: command)</span>
+<span class="wire-line ">for event in events {</span>
+<span class="wire-line ">    print(event)</span>
+<span class="wire-line ">}</span>
+<span class="wire-line ">// For this reply, the events include a mailbox status with messageCount 9.</span>
+<span class="wire-line ">// An OK with no supported updates produces an empty event array.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call site: <code>let events = try await client.noop()</code>; this method also rejects polling during IDLE.</p>
 <h4>Purpose</h4>
 <p>Polls for unsolicited mailbox changes without changing the selected mailbox.</p>
 <h4>Overview</h4>
@@ -3433,14 +3765,31 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Poll for changes to a selected INBOX while IDLE is inactive.
+/// try await select(mailbox: MailboxName(&quot;INBOX&quot;))
 /// let command = NoopCommand()
-/// let tagged = command.tagged(&quot;A001&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 NOOP
+/// // S: * 9 EXISTS
+/// // S: A001 OK NOOP completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// let events = try await execute(command: command)
+/// for event in events {
+///     print(event)
+/// }
+/// // For this reply, the events include a mailbox status with messageCount 9.
+/// // An OK with no supported updates produces an empty event array.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
+/// site: `let events = try await client.noop()`; this method also rejects polling during IDLE.
 ///
 /// ## Purpose
 ///
@@ -3726,9 +4075,19 @@ private extension MailboxStatus {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">RenameCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/RenameCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-renamecommand-overview">Purpose &amp; usage</a><a href="#commands-renamecommand-examples">Walkthrough</a><a href="#commands-renamecommand-api">API comments</a><a href="#commands-renamecommand-references">References</a><a href="#commands-renamecommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-renamecommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct RenameCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let command = RenameCommand(MailboxName(&quot;Projects&quot;), to: MailboxName(&quot;Work/Projects&quot;))</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating.</span>
+<span class="wire-line ">// Rename the existing Projects folder using the server&#x27;s / delimiter.</span>
+<span class="wire-line ">let command = RenameCommand(MailboxName(&quot;Projects&quot;), to: MailboxName(&quot;Work/Projects&quot;))</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 RENAME &quot;Projects&quot; &quot;Work/Projects&quot;</span>
+<span class="wire-line ">// S: A001 OK RENAME completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">try await execute(command: command)</span>
+<span class="wire-line ">// The mailbox now has the new name; no mailbox object is returned.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call site: <code>try await client.rename(mailbox: MailboxName(&quot;Projects&quot;), to: MailboxName(&quot;Work/Projects&quot;))</code>.</p>
 <h4>Purpose</h4>
 <p>Renames a mailbox on the server.</p>
 <h4>Overview</h4>
@@ -3783,14 +4142,25 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Rename the existing Projects folder using the server&#x27;s / delimiter.
 /// let command = RenameCommand(MailboxName(&quot;Projects&quot;), to: MailboxName(&quot;Work/Projects&quot;))
-/// let tagged = command.tagged(&quot;A001&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 RENAME &quot;Projects&quot; &quot;Work/Projects&quot;
+/// // S: A001 OK RENAME completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// try await execute(command: command)
+/// // The mailbox now has the new name; no mailbox object is returned.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
+/// site: `try await client.rename(mailbox: MailboxName(&quot;Projects&quot;), to: MailboxName(&quot;Work/Projects&quot;))`.
 ///
 /// ## Purpose
 ///
@@ -3911,9 +4281,22 @@ struct RenameCommand: IMAPCommand {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">SelectCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/SelectCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-selectcommand-overview">Purpose &amp; usage</a><a href="#commands-selectcommand-examples">Walkthrough</a><a href="#commands-selectcommand-api">API comments</a><a href="#commands-selectcommand-references">References</a><a href="#commands-selectcommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-selectcommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct SelectCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let command = SelectCommand(MailboxName(&quot;INBOX&quot;))</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating.</span>
+<span class="wire-line ">// Open INBOX for message operations, requesting read/write access.</span>
+<span class="wire-line ">let command = SelectCommand(MailboxName(&quot;INBOX&quot;))</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 SELECT &quot;INBOX&quot;</span>
+<span class="wire-line ">// S: * 8 EXISTS</span>
+<span class="wire-line ">// S: A001 OK [READ-WRITE] SELECT completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">let status = try await execute(command: command)</span>
+<span class="wire-line ">print(status.messageCount as Any)</span>
+<span class="wire-line ">// For these replies, messageCount is 8; subsequent FETCH uses INBOX.</span>
+<span class="wire-line ">// The status collector does not expose the access-mode response code.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call site: <code>let status = try await client.select(mailbox: MailboxName(&quot;INBOX&quot;))</code>.</p>
 <h4>Purpose</h4>
 <p>Selects a mailbox for access that may be read/write or read-only, as allowed by the server.</p>
 <h4>Overview</h4>
@@ -3991,14 +4374,28 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Open INBOX for message operations, requesting read/write access.
 /// let command = SelectCommand(MailboxName(&quot;INBOX&quot;))
-/// let tagged = command.tagged(&quot;A001&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 SELECT &quot;INBOX&quot;
+/// // S: * 8 EXISTS
+/// // S: A001 OK [READ-WRITE] SELECT completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// let status = try await execute(command: command)
+/// print(status.messageCount as Any)
+/// // For these replies, messageCount is 8; subsequent FETCH uses INBOX.
+/// // The status collector does not expose the access-mode response code.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
+/// site: `let status = try await client.select(mailbox: MailboxName(&quot;INBOX&quot;))`.
 ///
 /// ## Purpose
 ///
@@ -4241,9 +4638,21 @@ class SelectHandler: IMAPCommandHandler, @unchecked Sendable {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">StatusCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/StatusCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-statuscommand-overview">Purpose &amp; usage</a><a href="#commands-statuscommand-examples">Walkthrough</a><a href="#commands-statuscommand-api">API comments</a><a href="#commands-statuscommand-references">References</a><a href="#commands-statuscommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-statuscommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct StatusCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let command = StatusCommand(MailboxName(&quot;INBOX&quot;))</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating.</span>
+<span class="wire-line ">// Read counts without changing the selected mailbox.</span>
+<span class="wire-line ">let command = StatusCommand(MailboxName(&quot;INBOX&quot;))</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 STATUS &quot;INBOX&quot; (MESSAGES RECENT UNSEEN)</span>
+<span class="wire-line ">// S: * STATUS &quot;INBOX&quot; (MESSAGES 8 RECENT 0 UNSEEN 2)</span>
+<span class="wire-line ">// S: A001 OK STATUS completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">let status = try await execute(command: command)</span>
+<span class="wire-line ">print(status.unseenCount as Any)</span>
+<span class="wire-line ">// For these replies, unseenCount is 2; unrequested fields remain nil.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call site: <code>let status = try await client.status(mailbox: MailboxName(&quot;INBOX&quot;))</code>. The public method also requests supported extension metadata.</p>
 <h4>Purpose</h4>
 <p>Requests mailbox counters and metadata without selecting the mailbox.</p>
 <h4>Overview</h4>
@@ -4343,14 +4752,28 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Read counts without changing the selected mailbox.
 /// let command = StatusCommand(MailboxName(&quot;INBOX&quot;))
-/// let tagged = command.tagged(&quot;A001&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 STATUS &quot;INBOX&quot; (MESSAGES RECENT UNSEEN)
+/// // S: * STATUS &quot;INBOX&quot; (MESSAGES 8 RECENT 0 UNSEEN 2)
+/// // S: A001 OK STATUS completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// let status = try await execute(command: command)
+/// print(status.unseenCount as Any)
+/// // For these replies, unseenCount is 2; unrequested fields remain nil.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
+/// site: `let status = try await client.status(mailbox: MailboxName(&quot;INBOX&quot;))`. The public method also
+/// requests supported extension metadata.
 ///
 /// ## Purpose
 ///
@@ -4631,11 +5054,23 @@ extension [MailboxAttribute] {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">StoreCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/StoreCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-storecommand-overview">Purpose &amp; usage</a><a href="#commands-storecommand-examples">Walkthrough</a><a href="#commands-storecommand-api">API comments</a><a href="#commands-storecommand-references">References</a><a href="#commands-storecommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-storecommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct StoreCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let messages = SequenceSet(SequenceNumber(rawValue: 2))</span>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating.</span>
+<span class="wire-line ">// Mark the message at position 2 as read in a writable mailbox.</span>
+<span class="wire-line ">try await select(mailbox: MailboxName(&quot;INBOX&quot;))</span>
+<span class="wire-line ">let messages = SequenceSet(SequenceNumber(rawValue: 2))</span>
 <span class="wire-line ">let update = StoreData.flags(.add(silent: true, list: [.seen]))</span>
 <span class="wire-line ">let command = StoreCommand(messages, data: update)</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 STORE 2 +FLAGS.SILENT (\Seen)</span>
+<span class="wire-line ">// S: A001 OK STORE completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">try await execute(command: command)</span>
+<span class="wire-line ">// The Seen flag is added without replacing other flags.</span>
+<span class="wire-line ">// SILENT suppresses the requested flag echo; this wrapper returns Void.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. There is currently no public <code>IMAPClient.store</code> method.</p>
 <h4>Purpose</h4>
 <p>Updates message flags or Gmail labels using sequence numbers.</p>
 <h4>Overview</h4>
@@ -4692,16 +5127,29 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Mark the message at position 2 as read in a writable mailbox.
+/// try await select(mailbox: MailboxName(&quot;INBOX&quot;))
 /// let messages = SequenceSet(SequenceNumber(rawValue: 2))
 /// let update = StoreData.flags(.add(silent: true, list: [.seen]))
 /// let command = StoreCommand(messages, data: update)
-/// let tagged = command.tagged(&quot;A001&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 STORE 2 +FLAGS.SILENT (\Seen)
+/// // S: A001 OK STORE completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// try await execute(command: command)
+/// // The Seen flag is added without replacing other flags.
+/// // SILENT suppresses the requested flag echo; this wrapper returns Void.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. There is
+/// currently no public `IMAPClient.store` method.
 ///
 /// ## Purpose
 ///
@@ -4830,9 +5278,19 @@ struct StoreCommand: IMAPCommand {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">SubscribeCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/SubscribeCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-subscribecommand-overview">Purpose &amp; usage</a><a href="#commands-subscribecommand-examples">Walkthrough</a><a href="#commands-subscribecommand-api">API comments</a><a href="#commands-subscribecommand-references">References</a><a href="#commands-subscribecommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-subscribecommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct SubscribeCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let command = SubscribeCommand(MailboxName(&quot;Projects&quot;))</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating.</span>
+<span class="wire-line ">// Add the existing Projects mailbox to the subscription list.</span>
+<span class="wire-line ">let command = SubscribeCommand(MailboxName(&quot;Projects&quot;))</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 SUBSCRIBE &quot;Projects&quot;</span>
+<span class="wire-line ">// S: A001 OK SUBSCRIBE completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">try await execute(command: command)</span>
+<span class="wire-line ">// The subscription is added; this does not select or create the mailbox.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call site: <code>try await client.subscribe(mailbox: MailboxName(&quot;Projects&quot;))</code>.</p>
 <h4>Purpose</h4>
 <p>Adds a mailbox name to the server subscription list.</p>
 <h4>Overview</h4>
@@ -4885,14 +5343,25 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Add the existing Projects mailbox to the subscription list.
 /// let command = SubscribeCommand(MailboxName(&quot;Projects&quot;))
-/// let tagged = command.tagged(&quot;A001&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 SUBSCRIBE &quot;Projects&quot;
+/// // S: A001 OK SUBSCRIBE completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// try await execute(command: command)
+/// // The subscription is added; this does not select or create the mailbox.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
+/// site: `try await client.subscribe(mailbox: MailboxName(&quot;Projects&quot;))`.
 ///
 /// ## Purpose
 ///
@@ -5007,17 +5476,24 @@ struct SubscribeCommand: IMAPCommand {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">UIDCopyCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/UIDCopyCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-uidcopycommand-overview">Purpose &amp; usage</a><a href="#commands-uidcopycommand-examples">Walkthrough</a><a href="#commands-uidcopycommand-api">API comments</a><a href="#commands-uidcopycommand-references">References</a><a href="#commands-uidcopycommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-uidcopycommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct UIDCopyCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method,</span>
-<span class="wire-line ">// after connecting and authenticating:</span>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating.</span>
+<span class="wire-line ">// Copy UIDs 101 through 102 from INBOX into Archive.</span>
 <span class="wire-line ">try await select(mailbox: MailboxName(&quot;INBOX&quot;))</span>
-<span class="wire-line "></span>
+<span class="wire-line ">// Archive must already exist.</span>
 <span class="wire-line ">let identifiers = MessageIdentifierRange&lt;UID&gt;(101...102)</span>
 <span class="wire-line ">let messages = UIDSet(range: identifiers)</span>
 <span class="wire-line ">let command = UIDCopyCommand(messages, to: MailboxName(&quot;Archive&quot;))</span>
 <span class="wire-line "></span>
-<span class="wire-line ">try await execute(command: command)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>This is an implementation example inside <code>IMAPClient</code>, where the private <code>execute(command:)</code> method is accessible. <code>UIDCopyCommand</code> is internal to the IMAP module; there is currently no public <code>IMAPClient.copy</code> method. The session must already be connected and authenticated, and <code>Archive</code> must exist.</p>
-<p>Unlike the sequence-number form, <code>101...102</code> denotes existing UIDs in that inclusive range, not message positions <code>101</code> and <code>102</code>. Those identifiers must belong to the selected mailbox and its current <code>UIDVALIDITY</code>. Execution copies matching messages while retaining the originals, returns <code>Void</code> on success, and does not expose a <code>COPYUID</code> mapping. Constructing the command does not itself send it. The executor chooses the actual tag; the wire transcript&#x27;s <code>A001</code> is illustrative.</p>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 UID COPY 101:102 &quot;Archive&quot;</span>
+<span class="wire-line ">// S: A001 OK COPY completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">try await execute(command: command)</span>
+<span class="wire-line ">// COPY keeps the originals in INBOX; the wrapper returns Void.</span>
+<span class="wire-line ">// A server COPYUID response is not exposed as a destination-UID mapping.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. There is currently no public <code>IMAPClient.copy</code> method.</p>
 <h4>Purpose</h4>
 <p>Copies messages identified by <code>UID</code> to another mailbox.</p>
 <h4>Overview</h4>
@@ -5030,17 +5506,24 @@ struct SubscribeCommand: IMAPCommand {
 <p>This article accompanies <a href="#imapclient"><code>IMAPClient</code></a> and explains the implementation in <code>Core/Sources/IMAP/Commands/UIDCopyCommand.swift</code>.</p>
 <p>For API contracts, see <a href="#imapclient"><code>IMAPClient</code></a>. Return to <a href="#start">IMAP walkthroughs</a> to browse the other IMAP walkthroughs.</p>
 <h3>Swift usage</h3>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method,</span>
-<span class="wire-line ">// after connecting and authenticating:</span>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating.</span>
+<span class="wire-line ">// Copy UIDs 101 through 102 from INBOX into Archive.</span>
 <span class="wire-line ">try await select(mailbox: MailboxName(&quot;INBOX&quot;))</span>
-<span class="wire-line "></span>
+<span class="wire-line ">// Archive must already exist.</span>
 <span class="wire-line ">let identifiers = MessageIdentifierRange&lt;UID&gt;(101...102)</span>
 <span class="wire-line ">let messages = UIDSet(range: identifiers)</span>
 <span class="wire-line ">let command = UIDCopyCommand(messages, to: MailboxName(&quot;Archive&quot;))</span>
 <span class="wire-line "></span>
-<span class="wire-line ">try await execute(command: command)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>This is an implementation example inside <code>IMAPClient</code>, where the private <code>execute(command:)</code> method is accessible. <code>UIDCopyCommand</code> is internal to the IMAP module; there is currently no public <code>IMAPClient.copy</code> method. The session must already be connected and authenticated, and <code>Archive</code> must exist.</p>
-<p>Unlike the sequence-number form, <code>101...102</code> denotes existing UIDs in that inclusive range, not message positions <code>101</code> and <code>102</code>. Those identifiers must belong to the selected mailbox and its current <code>UIDVALIDITY</code>. Execution copies matching messages while retaining the originals, returns <code>Void</code> on success, and does not expose a <code>COPYUID</code> mapping. Constructing the command does not itself send it. The executor chooses the actual tag; the wire transcript&#x27;s <code>A001</code> is illustrative.</p>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 UID COPY 101:102 &quot;Archive&quot;</span>
+<span class="wire-line ">// S: A001 OK COPY completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">try await execute(command: command)</span>
+<span class="wire-line ">// COPY keeps the originals in INBOX; the wrapper returns Void.</span>
+<span class="wire-line ">// A server COPYUID response is not exposed as a destination-UID mapping.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. There is currently no public <code>IMAPClient.copy</code> method.</p>
 <h3>Walkthrough</h3>
 <h4>Examples in context</h4>
 <p>These are independent exchanges or response excerpts. Alternative replies are not successive completions of one request. <code>C:</code> and <code>S:</code> label direction and are not wire bytes.</p>
@@ -5087,27 +5570,30 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
-/// // Inside an async throwing IMAPClient instance method,
-/// // after connecting and authenticating:
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Copy UIDs 101 through 102 from INBOX into Archive.
 /// try await select(mailbox: MailboxName(&quot;INBOX&quot;))
-///
+/// // Archive must already exist.
 /// let identifiers = MessageIdentifierRange&lt;UID&gt;(101...102)
 /// let messages = UIDSet(range: identifiers)
 /// let command = UIDCopyCommand(messages, to: MailboxName(&quot;Archive&quot;))
 ///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 UID COPY 101:102 &quot;Archive&quot;
+/// // S: A001 OK COPY completed
+///
+/// // Send the command and wait for completion; failures throw.
 /// try await execute(command: command)
+/// // COPY keeps the originals in INBOX; the wrapper returns Void.
+/// // A server COPYUID response is not exposed as a destination-UID mapping.
 /// ```
 ///
-/// This is an implementation example inside `IMAPClient`, where the private `execute(command:)` method
-/// is accessible. `UIDCopyCommand` is internal to the IMAP module; there is currently no public
-/// `IMAPClient.copy` method. The session must already be connected and authenticated, and `Archive`
-/// must exist.
-///
-/// Unlike the sequence-number form, `101...102` denotes existing UIDs in that inclusive range, not
-/// message positions `101` and `102`. Those identifiers must belong to the selected mailbox and its
-/// current `UIDVALIDITY`. Execution copies matching messages while retaining the originals, returns
-/// `Void` on success, and does not expose a `COPYUID` mapping. Constructing the command does not itself
-/// send it. The executor chooses the actual tag; the wire transcript&#x27;s `A001` is illustrative.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. There is
+/// currently no public `IMAPClient.copy` method.
 ///
 /// ## Purpose
 ///
@@ -5234,10 +5720,26 @@ struct UIDCopyCommand: IMAPCommand {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">UIDFetchCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/UIDFetchCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-uidfetchcommand-overview">Purpose &amp; usage</a><a href="#commands-uidfetchcommand-examples">Walkthrough</a><a href="#commands-uidfetchcommand-api">API comments</a><a href="#commands-uidfetchcommand-references">References</a><a href="#commands-uidfetchcommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-uidfetchcommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct UIDFetchCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let messages = UIDSet(UID(rawValue: 101))</span>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating.</span>
+<span class="wire-line ">// Read identifiers and flags using mailbox UID 101, not position 101.</span>
+<span class="wire-line ">try await select(mailbox: MailboxName(&quot;INBOX&quot;))</span>
+<span class="wire-line ">let messages = UIDSet(UID(rawValue: 101))</span>
 <span class="wire-line ">let command = UIDFetchCommand(messages, attributes: [.uid, .flags])</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 UID FETCH 101 (UID FLAGS)</span>
+<span class="wire-line ">// S: * 2 FETCH (UID 101 FLAGS (\Seen))</span>
+<span class="wire-line ">// S: A001 OK FETCH completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">let fetched = try await execute(command: command)</span>
+<span class="wire-line ">for (position, message) in fetched {</span>
+<span class="wire-line ">    print(position, message.uid as Any)</span>
+<span class="wire-line ">}</span>
+<span class="wire-line ">// Results are keyed by sequence number, including for UID requests.</span>
+<span class="wire-line ">// These attributes do not request a message body.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call site in the IMAP module: <code>let fetched = try await client.fetch(uid: messages, attributes: [.uid, .flags])</code>.</p>
 <h4>Purpose</h4>
 <p>Fetches messages by <code>UID</code>, returning results keyed by sequence number.</p>
 <h4>Overview</h4>
@@ -5296,15 +5798,33 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Read identifiers and flags using mailbox UID 101, not position 101.
+/// try await select(mailbox: MailboxName(&quot;INBOX&quot;))
 /// let messages = UIDSet(UID(rawValue: 101))
 /// let command = UIDFetchCommand(messages, attributes: [.uid, .flags])
-/// let tagged = command.tagged(&quot;A001&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 UID FETCH 101 (UID FLAGS)
+/// // S: * 2 FETCH (UID 101 FLAGS (\Seen))
+/// // S: A001 OK FETCH completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// let fetched = try await execute(command: command)
+/// for (position, message) in fetched {
+///     print(position, message.uid as Any)
+/// }
+/// // Results are keyed by sequence number, including for UID requests.
+/// // These attributes do not request a message body.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
+/// site in the IMAP module: `let fetched = try await client.fetch(uid: messages, attributes: [.uid,
+/// .flags])`.
 ///
 /// ## Purpose
 ///
@@ -5434,10 +5954,26 @@ struct UIDFetchCommand: IMAPCommand {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">UIDMoveCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/UIDMoveCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-uidmovecommand-overview">Purpose &amp; usage</a><a href="#commands-uidmovecommand-examples">Walkthrough</a><a href="#commands-uidmovecommand-api">API comments</a><a href="#commands-uidmovecommand-references">References</a><a href="#commands-uidmovecommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-uidmovecommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct UIDMoveCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let messages = UIDSet(UID(rawValue: 101))</span>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating.</span>
+<span class="wire-line ">// Move UID 101 from INBOX into Archive.</span>
+<span class="wire-line ">try await select(mailbox: MailboxName(&quot;INBOX&quot;))</span>
+<span class="wire-line ">// The server must advertise MOVE; Archive must already exist.</span>
+<span class="wire-line ">try isSupported(Capability(rawValue: &quot;MOVE&quot;)!)</span>
+<span class="wire-line ">let messages = UIDSet(UID(rawValue: 101))</span>
 <span class="wire-line ">let command = UIDMoveCommand(messages, to: MailboxName(&quot;Archive&quot;))</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 UID MOVE 101 &quot;Archive&quot;</span>
+<span class="wire-line ">// S: * 2 EXPUNGE</span>
+<span class="wire-line ">// S: A001 OK MOVE completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">try await execute(command: command)</span>
+<span class="wire-line ">// MOVE removes source messages; the wrapper returns Void on accepted completion.</span>
+<span class="wire-line ">// The current void handler can reject the EXPUNGE update above, causing a throw</span>
+<span class="wire-line ">// even if the server moved the message; reconcile before retrying.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. There is currently no public <code>IMAPClient.move</code> method.</p>
 <h4>Purpose</h4>
 <p>Moves messages identified by <code>UID</code> into another mailbox.</p>
 <h4>Overview</h4>
@@ -5494,15 +6030,32 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Move UID 101 from INBOX into Archive.
+/// try await select(mailbox: MailboxName(&quot;INBOX&quot;))
+/// // The server must advertise MOVE; Archive must already exist.
+/// try isSupported(Capability(rawValue: &quot;MOVE&quot;)!)
 /// let messages = UIDSet(UID(rawValue: 101))
 /// let command = UIDMoveCommand(messages, to: MailboxName(&quot;Archive&quot;))
-/// let tagged = command.tagged(&quot;A001&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 UID MOVE 101 &quot;Archive&quot;
+/// // S: * 2 EXPUNGE
+/// // S: A001 OK MOVE completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// try await execute(command: command)
+/// // MOVE removes source messages; the wrapper returns Void on accepted completion.
+/// // The current void handler can reject the EXPUNGE update above, causing a throw
+/// // even if the server moved the message; reconcile before retrying.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. There is
+/// currently no public `IMAPClient.move` method.
 ///
 /// ## Purpose
 ///
@@ -5628,11 +6181,23 @@ struct UIDMoveCommand: IMAPCommand {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">UIDStoreCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/UIDStoreCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-uidstorecommand-overview">Purpose &amp; usage</a><a href="#commands-uidstorecommand-examples">Walkthrough</a><a href="#commands-uidstorecommand-api">API comments</a><a href="#commands-uidstorecommand-references">References</a><a href="#commands-uidstorecommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-uidstorecommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct UIDStoreCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let messages = UIDSet(UID(rawValue: 101))</span>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating.</span>
+<span class="wire-line ">// Mark UID 101 as read in a writable mailbox.</span>
+<span class="wire-line ">try await select(mailbox: MailboxName(&quot;INBOX&quot;))</span>
+<span class="wire-line ">let messages = UIDSet(UID(rawValue: 101))</span>
 <span class="wire-line ">let update = StoreData.flags(.add(silent: true, list: [.seen]))</span>
 <span class="wire-line ">let command = UIDStoreCommand(messages, data: update)</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 UID STORE 101 +FLAGS.SILENT (\Seen)</span>
+<span class="wire-line ">// S: A001 OK STORE completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">try await execute(command: command)</span>
+<span class="wire-line ">// The Seen flag is added without replacing other flags.</span>
+<span class="wire-line ">// SILENT suppresses the requested flag echo; this wrapper returns Void.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. There is currently no public <code>IMAPClient.store</code> method.</p>
 <h4>Purpose</h4>
 <p>Updates message flags or Gmail labels using UIDs.</p>
 <h4>Overview</h4>
@@ -5691,16 +6256,29 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Mark UID 101 as read in a writable mailbox.
+/// try await select(mailbox: MailboxName(&quot;INBOX&quot;))
 /// let messages = UIDSet(UID(rawValue: 101))
 /// let update = StoreData.flags(.add(silent: true, list: [.seen]))
 /// let command = UIDStoreCommand(messages, data: update)
-/// let tagged = command.tagged(&quot;A001&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 UID STORE 101 +FLAGS.SILENT (\Seen)
+/// // S: A001 OK STORE completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// try await execute(command: command)
+/// // The Seen flag is added without replacing other flags.
+/// // SILENT suppresses the requested flag echo; this wrapper returns Void.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. There is
+/// currently no public `IMAPClient.store` method.
 ///
 /// ## Purpose
 ///
@@ -5829,9 +6407,19 @@ struct UIDStoreCommand: IMAPCommand {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">UnsubscribeCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/UnsubscribeCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-unsubscribecommand-overview">Purpose &amp; usage</a><a href="#commands-unsubscribecommand-examples">Walkthrough</a><a href="#commands-unsubscribecommand-api">API comments</a><a href="#commands-unsubscribecommand-references">References</a><a href="#commands-unsubscribecommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-unsubscribecommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct UnsubscribeCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let command = UnsubscribeCommand(MailboxName(&quot;Projects&quot;))</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating.</span>
+<span class="wire-line ">// Remove Projects from the subscription list while keeping the mailbox.</span>
+<span class="wire-line ">let command = UnsubscribeCommand(MailboxName(&quot;Projects&quot;))</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 UNSUBSCRIBE &quot;Projects&quot;</span>
+<span class="wire-line ">// S: A001 OK UNSUBSCRIBE completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">try await execute(command: command)</span>
+<span class="wire-line ">// The subscription is removed; the folder and messages remain.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call site: <code>try await client.unsubscribe(mailbox: MailboxName(&quot;Projects&quot;))</code>.</p>
 <h4>Purpose</h4>
 <p>Removes a mailbox name from the server subscription list.</p>
 <h4>Overview</h4>
@@ -5884,14 +6472,25 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Remove Projects from the subscription list while keeping the mailbox.
 /// let command = UnsubscribeCommand(MailboxName(&quot;Projects&quot;))
-/// let tagged = command.tagged(&quot;A001&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 UNSUBSCRIBE &quot;Projects&quot;
+/// // S: A001 OK UNSUBSCRIBE completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// try await execute(command: command)
+/// // The subscription is removed; the folder and messages remain.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
+/// site: `try await client.unsubscribe(mailbox: MailboxName(&quot;Projects&quot;))`.
 ///
 /// ## Purpose
 ///
@@ -6005,9 +6604,20 @@ struct UnsubscribeCommand: IMAPCommand {
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">VoidCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/VoidCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-voidcommand-overview">Purpose &amp; usage</a><a href="#commands-voidcommand-examples">Walkthrough</a><a href="#commands-voidcommand-api">API comments</a><a href="#commands-voidcommand-references">References</a><a href="#commands-voidcommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
 <section id="commands-voidcommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct VoidCommand: IMAPCommand</code></h3><h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">let command = VoidCommand(.unselect)</span>
-<span class="wire-line ">let tagged = command.tagged(&quot;A001&quot;)</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>Inside the IMAP module, this constructs a command and its tagged wire representation; it does not send it. The client executor installs the handler, writes the command, and awaits its result. Use the public IMAPClient operation when one exists; respect authentication, mailbox selection, and extension requirements described below.</p>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
+<span class="wire-line ">// after connecting and authenticating to a server supporting UNSELECT.</span>
+<span class="wire-line ">// Leave a selected mailbox without expunging deleted messages.</span>
+<span class="wire-line ">try await select(mailbox: MailboxName(&quot;INBOX&quot;))</span>
+<span class="wire-line ">let command = VoidCommand(.unselect)</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Representative IMAP exchange; execute chooses the actual tag.</span>
+<span class="wire-line ">// C: A001 UNSELECT</span>
+<span class="wire-line ">// S: A001 OK UNSELECT completed</span>
+<span class="wire-line "></span>
+<span class="wire-line ">// Send the command and wait for completion; failures throw.</span>
+<span class="wire-line ">try await execute(command: command)</span>
+<span class="wire-line ">// There is no result payload; select a mailbox again before fetching messages.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call site: <code>try await client.unselect()</code>.</p>
 <h4>Purpose</h4>
 <p>Wraps an NIOIMAP command whose result indicates only success or failure.</p>
 <h4>Overview</h4>
@@ -6077,14 +6687,26 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating to a server supporting UNSELECT.
+/// // Leave a selected mailbox without expunging deleted messages.
+/// try await select(mailbox: MailboxName(&quot;INBOX&quot;))
 /// let command = VoidCommand(.unselect)
-/// let tagged = command.tagged(&quot;A001&quot;)
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 UNSELECT
+/// // S: A001 OK UNSELECT completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// try await execute(command: command)
+/// // There is no result payload; select a mailbox again before fetching messages.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
+/// site: `try await client.unselect()`.
 ///
 /// ## Purpose
 ///

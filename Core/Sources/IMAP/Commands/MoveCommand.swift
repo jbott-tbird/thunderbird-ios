@@ -8,15 +8,32 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Move position 2 from INBOX into Archive.
+/// try await select(mailbox: MailboxName("INBOX"))
+/// // The server must advertise MOVE; Archive must already exist.
+/// try isSupported(Capability(rawValue: "MOVE")!)
 /// let messages = SequenceSet(SequenceNumber(rawValue: 2))
 /// let command = MoveCommand(messages, to: MailboxName("Archive"))
-/// let tagged = command.tagged("A001")
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 MOVE 2 "Archive"
+/// // S: * 2 EXPUNGE
+/// // S: A001 OK MOVE completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// try await execute(command: command)
+/// // MOVE removes source messages; the wrapper returns Void on accepted completion.
+/// // The current void handler can reject the EXPUNGE update above, causing a throw
+/// // even if the server moved the message; reconcile before retrying.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. There is
+/// currently no public `IMAPClient.move` method.
 ///
 /// ## Purpose
 ///

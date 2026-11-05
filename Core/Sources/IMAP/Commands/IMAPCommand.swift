@@ -10,10 +10,21 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside the IMAP module: preview the wire representation without sending it.
 /// func wireCommand<C: IMAPCommand>(_ command: C) -> TaggedCommand {
 ///     command.tagged("A001")
 /// }
 /// let wire = wireCommand(CapabilityCommand())
+/// // Encodes as: A001 CAPABILITY followed by CRLF.
+/// // A001 identifies this request in the server's tagged completion.
+///
+/// // Separately, inside an async throwing IMAPClient instance method
+/// // in IMAPClient.swift, after connecting:
+/// let advertised = try await execute(command: CapabilityCommand())
+/// // Representative replies (the executor assigns its own request tag):
+/// // S: * CAPABILITY IMAP4rev1 IDLE
+/// // S: A001 OK CAPABILITY completed
+/// print(advertised.contains(.idle)) // true for these replies
 /// ```
 ///
 /// Inside the IMAP module, a generic helper can accept any conforming command while retaining its typed

@@ -8,29 +8,30 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
-/// // Inside an async throwing IMAPClient instance method,
-/// // after connecting and authenticating:
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Copy positions 2 through 3 from INBOX into Archive.
 /// try await select(mailbox: MailboxName("INBOX"))
-///
+/// // Archive must already exist.
 /// let positions = MessageIdentifierRange<SequenceNumber>(2...3)
 /// let messages = SequenceSet(range: positions)
 /// let command = CopyCommand(messages, to: MailboxName("Archive"))
 ///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 COPY 2:3 "Archive"
+/// // S: A001 OK COPY completed
+///
+/// // Send the command and wait for completion; failures throw.
 /// try await execute(command: command)
+/// // COPY keeps the originals in INBOX; the wrapper returns Void.
+/// // A server COPYUID response is not exposed as a destination-UID mapping.
 /// ```
 ///
-/// This is an implementation example inside `IMAPClient`, where the private `execute(command:)` method
-/// is accessible. `CopyCommand` is internal to the IMAP module; there is currently no public
-/// `IMAPClient.copy` method for account or UI code to call.
-///
-/// The code opens `INBOX` as the source mailbox, constructs the inclusive sequence-number range
-/// `2...3`, and executes a copy into the existing mailbox `Archive`. The originals remain in `INBOX`.
-/// The destination must exist, and the session must already be connected and authenticated. Creating
-/// `CopyCommand` alone does not contact the server; `execute(command:)` sends it and waits for
-/// completion, returning `Void` or throwing on failure.
-///
-/// The executor assigns the actual command tag. `A001` in the protocol examples below is an
-/// illustrative tag, not a fixed value from this Swift example.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. There is
+/// currently no public `IMAPClient.copy` method.
 ///
 /// ## Purpose
 ///

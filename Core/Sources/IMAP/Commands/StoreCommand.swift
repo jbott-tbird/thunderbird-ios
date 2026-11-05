@@ -8,16 +8,29 @@ import NIOIMAP
 /// ## Swift usage
 ///
 /// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting and authenticating.
+/// // Mark the message at position 2 as read in a writable mailbox.
+/// try await select(mailbox: MailboxName("INBOX"))
 /// let messages = SequenceSet(SequenceNumber(rawValue: 2))
 /// let update = StoreData.flags(.add(silent: true, list: [.seen]))
 /// let command = StoreCommand(messages, data: update)
-/// let tagged = command.tagged("A001")
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 STORE 2 +FLAGS.SILENT (\Seen)
+/// // S: A001 OK STORE completed
+///
+/// // Send the command and wait for completion; failures throw.
+/// try await execute(command: command)
+/// // The Seen flag is added without replacing other flags.
+/// // SILENT suppresses the requested flag echo; this wrapper returns Void.
 /// ```
 ///
-/// Inside the IMAP module, this constructs a command and its tagged wire representation; it does not
-/// send it. The client executor installs the handler, writes the command, and awaits its result. Use
-/// the public IMAPClient operation when one exists; respect authentication, mailbox selection, and
-/// extension requirements described below.
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. There is
+/// currently no public `IMAPClient.store` method.
 ///
 /// ## Purpose
 ///
