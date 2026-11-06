@@ -75,9 +75,9 @@ def verify_archive(archive):
     page = data / 'capabilitycommand.json'
     if not page.exists():
         raise RuntimeError('DocC archive is missing the CapabilityCommand symbol page')
-    command_page = json.loads(page.read_text())
-    if 'Walkthrough' not in json.dumps(command_page) or 'codeListing' not in json.dumps(command_page):
-        raise RuntimeError('CapabilityCommand page is missing its companion documentation content')
+    article = json.loads((data / 'commands-capabilitycommand.json').read_text())
+    if not any(ref.get('url', '').lower() == command_url for ref in article.get('references', {}).values()):
+        raise RuntimeError('CapabilityCommand walkthrough has no resolved link to its command symbol')
     index = json.loads((archive / 'index/index.json').read_text())
 
     def indexed(value):
@@ -89,7 +89,7 @@ def verify_archive(archive):
 
     if not indexed(index):
         raise RuntimeError('Documentation navigator/filter is missing CapabilityCommand')
-    print('Checked CapabilityCommand page, companion documentation, and navigator entry.')
+    print('Checked CapabilityCommand symbol page, walkthrough link, and navigator entry.')
 
 
 def main():

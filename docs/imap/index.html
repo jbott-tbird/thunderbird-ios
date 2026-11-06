@@ -12,7 +12,7 @@
 <p>Access notices appear first in affected declaration-attached comments. Each type, protocol, and extension then starts its explanatory content with a Swift usage example. Purpose preserves the concise abstract; Overview and Protocol context explain behavior and relevant RFC rules. The labelled long Walkthrough is generated at the bottom of its Swift file. This file-end comment is detached, so it does not render on the symbol page in Documentation Preview; the linked DocC walkthrough article remains available. Functions and properties carry their own contracts.</p>
 <p>Internal and private types carry a rendered Warning notice at the top of the entry. Members omit a warning when the enclosing type already explains the same access restriction; members with tighter restrictions and restricted setters retain their own warnings. DocC controls the native Warning color; Xcode does not expose a supported per-callout color override. Public getters with restricted setters have notices describing the setter. Members are classified individually: unannotated members of public structs are normally internal; protocol requirements and enum cases inherit their enclosing declaration&#x27;s access. Unannotated members of a <code>private extension</code> are file-private. Extensions act as containers, not blanket access guarantees.</p>
 <p>Within Swift usage examples, place the representative IMAP exchange before <code>let command = ...</code>, then show execution and result handling. Show concrete inputs and IMAP exchanges in fenced, language-labelled code blocks before explaining them. Format inline keywords, arguments, ranges, tags, flags, identifiers, and command-related numbers as code. Explain selected mailboxes, sequence numbers versus UIDs, quoted names, flags, wildcards, and response tags wherever they appear. <code>C:</code> and <code>S:</code> are explanatory direction labels, not wire bytes.</p>
-<p>Long explanations are authored once in <code>IMAP.docc/Articles</code>, except <code>CapabilityCommand</code>: its header, usage, RFC context, and walkthrough are authored in <code>IMAP.docc/SymbolGuides/CapabilityCommand.md</code>, a DocC documentation extension that renders directly on the struct page. Its Swift declaration keeps a short summary, and the generator does not restore the moved header or footer. The response-handler header and member contracts stay in Swift. The generator synchronizes them into file-end Swift comments and the HTML companion. Edit articles rather than generated source regions or HTML. Short usage examples and contracts are authored in Swift. Access inventories come from SwiftSyntax declarations and exclude implicit synthesized members and dependency APIs; compiler symbol graphs remain authoritative.</p>
+<p>Long explanations are authored once in <code>IMAP.docc/Articles</code>. The generator synchronizes them into file-end Swift comments and the HTML companion. Edit articles rather than generated source regions or HTML. Short usage examples and contracts are authored in Swift. Access inventories come from SwiftSyntax declarations and exclude implicit synthesized members and dependency APIs; compiler symbol graphs remain authoritative.</p>
 <h4>Xcode Build Documentation</h4>
 <p>In the Thunderbird workspace, use Product &gt; Build Documentation (<code>Control-Shift-Command-D</code>) with the Debug configuration. <code>Core/Package.swift</code> now supplies <code>-symbol-graph-minimum-access-level private</code> and extension-block emission on every owned library/executable target: Account, Autoconfiguration, AutoconfigurationCLI, Core, EmailAddress, IMAP, JMAP, MIME, and SMTP. This includes public, internal, file-private, and private symbols when Xcode generates their documentation. Test targets and dependency packages keep their existing settings. Swift declaration access levels are unchanged.</p>
 <p>Xcode reads these settings from the package target; an xcconfig passed only to a command-line build does not configure the keyboard shortcut. Allow Xcode to reload the changed manifest before rebuilding documentation. Release does not receive these Debug-only settings. The command-line driver sets <code>CORE_DOCUMENTATION_ACCESS_LEVEL</code> for its explicit internal/private profiles; the default in Xcode is private.</p>
@@ -277,23 +277,8 @@ struct AuthenticateCommand: IMAPCommand {
 </article><article class="topic" id="commands-capabilitycommand" data-category="Commands">
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">CapabilityCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/CapabilityCommand.swift</p></div>
 <nav class="article-nav" aria-label="Topic sections"><a href="#commands-capabilitycommand-overview">Purpose &amp; usage</a><a href="#commands-capabilitycommand-examples">Walkthrough</a><a href="#commands-capabilitycommand-api">API comments</a><a href="#commands-capabilitycommand-references">References</a><a href="#commands-capabilitycommand-source">Swift source</a><button class="copy-link" type="button">Copy topic URL</button></nav>
-<section id="commands-capabilitycommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct CapabilityCommand: IMAPCommand</code></h3><p>Requests the feature tokens advertised by the server.</p></section><section class="declaration"><h3><code>class CapabilityHandler: IMAPCommandHandler, @unchecked Sendable</code></h3><aside class="warning"><strong>Warning</strong><p>This class is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.</p></aside>
+<section id="commands-capabilitycommand-overview"><h2>Purpose &amp; usage</h2><section class="declaration"><h3><code>struct CapabilityCommand: IMAPCommand</code></h3><aside class="warning"><strong>Warning</strong><p>This struct is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.</p></aside>
 <h4>Swift usage</h4>
-<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside the IMAP module, with an existing connected NIO channel:</span>
-<span class="wire-line ">let promise = channel.eventLoop.makePromise(of: CapabilityHandler.Result.self)</span>
-<span class="wire-line ">let handler = CapabilityHandler(tag: &quot;A001&quot;, promise: promise)</span>
-<span class="wire-line ">try await channel.pipeline.addHandler(handler).get()</span>
-<span class="wire-line ">let result = promise.futureResult</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
-<p>This pipeline setup requires an existing Channel named channel and an async throwing context. It installs the response collector without sending a command. Its future completes only when the handler processes a completion or error; the client executor normally manages writing, timeout, and</p>
-<h4>Purpose</h4>
-<p>Collects untagged capability data and resolves authentication or <code>CAPABILITY</code> results.</p>
-<h4>Overview</h4>
-<p>Use this when a command can produce a capability list, including <code>CAPABILITY</code> and the authentication wrappers. Each untagged capability payload replaces the collected list; the tagged <code>OK</code> delivers that list through the promise, while <code>NO</code> or <code>BAD</code> fails it.</p>
-<h4>Protocol context</h4>
-<p>RFC 3501 distinguishes untagged <code>CAPABILITY</code> data from a bracketed <code>CAPABILITY</code> response code on an <code>OK</code> reply. This handler collects only the former, so successful authentication can return an empty array even when the server put capabilities in its <code>OK</code> code. All responses continue down the pipeline; this handler does not filter completion responses by its stored tag, so that tag alone does not provide command isolation.</p>
-<p>Mutable response state is intended to be used on the channel event loop.</p></section></section>
-<section id="commands-capabilitycommand-examples"><h2>Walkthrough</h2><p><a href="../../Core/Sources/IMAP/IMAP.docc/SymbolGuides/CapabilityCommand.md">Read the DocC article source</a></p><aside class="warning"><strong>Warning</strong><p>This struct is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.</p></aside>
-<h3>Swift usage</h3>
 <div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside an async throwing IMAPClient instance method in IMAPClient.swift,</span>
 <span class="wire-line ">// after connecting; authentication is not required.</span>
 <span class="wire-line ">// Discover server features; this does not log in or select a mailbox.</span>
@@ -311,13 +296,30 @@ struct AuthenticateCommand: IMAPCommand {
 <span class="wire-line ">print(capabilities.contains(.idle))</span>
 <span class="wire-line ">// For these replies, the cache contains IDLE and the print outputs true.</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
 <p>Implementation example: <code>execute(command:)</code> is private to <code>IMAPClient.swift</code>; the command type is internal. Constructing a command or calling <code>tagged(_:)</code> alone sends nothing. The executor installs its handler, assigns a tag, writes the command, and awaits the typed result. <code>C:</code> and <code>S:</code> in the comments label direction; they are not wire bytes. Replies and tags are illustrative. Public <code>client.connect()</code> refreshes capabilities automatically; inspect <code>client.capabilities</code> afterward.</p>
-<h3>Purpose</h3>
+<h4>Purpose</h4>
 <p>Requests the feature tokens advertised by the server.</p>
-<h3>Overview</h3>
+<h4>Overview</h4>
 <p>Use this before choosing optional fetch attributes or authentication mechanisms, and when refreshing the feature cache after connection or authentication. Each advertised word becomes a separate Capability; the response does not contain mailbox contents.</p>
-<h3>Protocol context</h3>
+<h4>Protocol context</h4>
 <p>RFC 3501 defines <code>CAPABILITY</code> as feature discovery: an untagged list carries the data, then a tagged <code>OK</code> completes the request. CapabilityHandler returns the collected array on <code>OK</code> and fails it on <code>NO</code> or <code>BAD</code>. Exact token spelling is preserved.</p>
-<p>See <a href="https://www.rfc-editor.org/rfc/rfc3501.html#section-6.1.1">RFC 3501, section 6.1.1</a>.</p>
+<p>See <a href="https://www.rfc-editor.org/rfc/rfc3501.html#section-6.1.1">RFC 3501, section 6.1.1</a>.</p></section><section class="declaration"><h3><code>class CapabilityHandler: IMAPCommandHandler, @unchecked Sendable</code></h3><aside class="warning"><strong>Warning</strong><p>This class is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.</p></aside>
+<h4>Swift usage</h4>
+<div class="transcript"><span class="code-language">Swift</span><pre><code class="language-swift"><span class="wire-line ">// Inside the IMAP module, with an existing connected NIO channel:</span>
+<span class="wire-line ">let promise = channel.eventLoop.makePromise(of: CapabilityHandler.Result.self)</span>
+<span class="wire-line ">let handler = CapabilityHandler(tag: &quot;A001&quot;, promise: promise)</span>
+<span class="wire-line ">try await channel.pipeline.addHandler(handler).get()</span>
+<span class="wire-line ">let result = promise.futureResult</span></code></pre><button class="copy-wire" type="button" aria-label="Copy code example">Copy</button></div>
+<p>This pipeline setup requires an existing Channel named channel and an async throwing context. It installs the response collector without sending a command. Its future completes only when the handler processes a completion or error; the client executor normally manages writing, timeout, and</p>
+<h4>Purpose</h4>
+<p>Collects untagged capability data and resolves authentication or <code>CAPABILITY</code> results.</p>
+<h4>Overview</h4>
+<p>Use this when a command can produce a capability list, including <code>CAPABILITY</code> and the authentication wrappers. Each untagged capability payload replaces the collected list; the tagged <code>OK</code> delivers that list through the promise, while <code>NO</code> or <code>BAD</code> fails it.</p>
+<h4>Protocol context</h4>
+<p>RFC 3501 distinguishes untagged <code>CAPABILITY</code> data from a bracketed <code>CAPABILITY</code> response code on an <code>OK</code> reply. This handler collects only the former, so successful authentication can return an empty array even when the server put capabilities in its <code>OK</code> code. All responses continue down the pipeline; this handler does not filter completion responses by its stored tag, so that tag alone does not provide command isolation.</p>
+<p>Mutable response state is intended to be used on the channel event loop.</p></section></section>
+<section id="commands-capabilitycommand-examples"><h2>Walkthrough</h2><p><a href="../../Core/Sources/IMAP/IMAP.docc/Articles/Commands-CapabilityCommand.md">Read the DocC article source</a></p><p>Read the concrete inputs, protocol syntax, and parsed results associated with CapabilityCommand.</p>
+<h3>Code connection</h3>
+<p>This walkthrough documents <a href="#commands-capabilitycommand"><code>CapabilityCommand</code></a>, <a href="#commands-capabilitycommand"><code>CapabilityHandler</code></a> in <code>Core/Sources/IMAP/Commands/CapabilityCommand.swift</code>. Read the declaration-attached usage, API contracts, and access notices on those symbol pages, including in Documentation Preview. Return to <a href="#start">IMAP walkthroughs</a> for the source-folder index and access inventories.</p>
 <h3>Walkthrough</h3>
 <h4>Examples in context</h4>
 <p>These are independent exchanges or response excerpts. Alternative replies are not successive completions of one request. <code>C:</code> and <code>S:</code> label direction and are not wire bytes.</p>
@@ -364,7 +366,52 @@ struct AuthenticateCommand: IMAPCommand {
 import NIOCore
 import NIOIMAP
 
+/// - Warning: This struct is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
+/// ## Swift usage
+///
+/// ```swift
+/// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
+/// // after connecting; authentication is not required.
+/// // Discover server features; this does not log in or select a mailbox.
+///
+/// // Representative IMAP exchange; execute chooses the actual tag.
+/// // C: A001 CAPABILITY
+/// // S: * CAPABILITY IMAP4rev1 IDLE OBJECTID
+/// // S: A001 OK CAPABILITY completed
+///
+/// let command = CapabilityCommand()
+///
+/// // Send the command and wait for completion; failures throw.
+/// let advertised = try await execute(command: command)
+/// capabilities = Set(advertised)
+/// print(capabilities.contains(.idle))
+/// // For these replies, the cache contains IDLE and the print outputs true.
+/// ```
+///
+/// Implementation example: `execute(command:)` is private to `IMAPClient.swift`; the command type is
+/// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
+/// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
+/// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public
+/// `client.connect()` refreshes capabilities automatically; inspect `client.capabilities` afterward.
+///
+/// ## Purpose
+///
 /// Requests the feature tokens advertised by the server.
+///
+/// ## Overview
+///
+/// Use this before choosing optional fetch attributes or authentication mechanisms, and
+/// when refreshing the feature cache after connection or authentication. Each advertised
+/// word becomes a separate Capability; the response does not contain mailbox contents.
+///
+/// ## Protocol context
+///
+/// RFC 3501 defines `CAPABILITY` as feature discovery: an untagged list carries the data,
+/// then a tagged `OK` completes the request. CapabilityHandler returns the collected
+/// array on `OK` and fails it on `NO` or `BAD`. Exact token spelling is preserved.
+///
+/// See [RFC 3501, section 6.1.1](https://www.rfc-editor.org/rfc/rfc3501.html#section-6.1.1).
 
 struct CapabilityCommand: IMAPCommand {
 
@@ -499,6 +546,71 @@ class CapabilityHandler: IMAPCommandHandler, @unchecked Sendable {
         context.fireChannelRead(data)
     }
 }
+
+///
+
+/// @Comment {
+/// BEGIN GENERATED IMAP WALKTHROUGH: Commands-CapabilityCommand
+/// }
+///
+/// ## Walkthrough
+///
+/// ### Examples in context
+///
+/// These are independent exchanges or response excerpts. Alternative replies are not successive
+/// completions of one request. `C:` and `S:` label direction and are not wire bytes.
+///
+/// #### Example 1
+///
+/// ```imap
+/// C: A001 CAPABILITY
+/// S: * CAPABILITY IMAP4rev1 IDLE AUTH=PLAIN
+/// S: A001 OK CAPABILITY completed
+/// ```
+///
+/// #### Example 2
+///
+/// ```imap
+/// C: A001 CAPABILITY
+/// S: A001 NO Capability lookup unavailable
+/// ```
+///
+///
+/// ### Reading the syntax
+///
+/// `CAPABILITY` has no arguments. It asks which protocol features the server supports;
+/// it neither lists folders nor fetches messages. Mailboxes (the folder-like message
+/// containers) are discovered separately with `LIST`. No selected mailbox is required.
+///
+/// In * `CAPABILITY` `IMAP4rev1` `IDLE` `AUTH=PLAIN`, each word is one feature token. `IMAP4rev1`
+/// names the base revision; `IDLE` advertises pushed notifications; `AUTH=PLAIN` advertises
+/// a login mechanism. = connects a capability name to its parameter, not credentials.
+/// `OK` confirms discovery completed; `NO` with explanatory text reports a refused request.
+///
+/// Wire notation: `C:` marks client output and `S:` marks server output; these labels
+/// are explanatory, not transmitted. `A001`/`A002`/etc. are arbitrary client-chosen tags
+/// echoed in completion replies, not account IDs or message numbers. A tagged `OK`
+/// confirms completion; `NO` refuses the operation; `BAD` reports an invalid/unsupported
+/// command or arguments. Text after the status explains it in the server&#x27;s own words.
+/// A leading `*` is an untagged data/update marker, not success or a wildcard there.
+///
+/// ### Results and implementation notes
+///
+/// Illustrative exchanges; `C:` and `S:` indicate direction and are not wire bytes.
+/// Each exchange is independent; server wording and generated identifiers vary.
+///
+/// Plain English: Ask for supported feature tokens; this command has no arguments and selects
+/// no folder.
+///
+/// Result: three Capability values with rawValue `IMAP4rev1`, `IDLE`, and `AUTH=PLAIN`.
+/// The leading * `CAPABILITY` labels the data response; `A001` identifies completion.
+///
+/// Result at the handler: IMAPError.commandFailed with the server text; no array.
+/// The client&#x27;s execute method wraps handler failures as a command-level failure.
+///
+/// @Comment {
+/// END GENERATED IMAP WALKTHROUGH
+/// }
 </code></pre></details></section>
 </article><article class="topic" id="commands-copycommand" data-category="Commands">
 <div class="topic-heading"><span class="eyebrow">Commands</span><h2 tabindex="-1">CopyCommand</h2><p class="source-path">Core/Sources/IMAP/Commands/CopyCommand.swift</p></div>

@@ -29,8 +29,6 @@ def topic_id(path):
 
 
 def article_path(path):
-    if path.as_posix() == "Commands/CapabilityCommand.swift":
-        return CATALOG / "SymbolGuides/CapabilityCommand.md"
     return CATALOG / "Articles" / (contributors.article_id(path) + ".md")
 
 
@@ -104,8 +102,6 @@ def usage_first(source, article_content):
 
 def synchronize_walkthrough(path, article):
     """Keep the article-derived walkthrough at the end of the Swift file."""
-    if path.relative_to(SOURCES).as_posix() == 'Commands/CapabilityCommand.swift':
-        return
     source = path.read_text()
     body = walkthrough_body(article.read_text())
     formatted = []
@@ -154,9 +150,6 @@ def validate_usage_examples(path):
             docs.append(re.sub(r"^\s*/// ?", "", line))
             continue
         if TYPE.match(line.strip()):
-            if path.name == "CapabilityCommand.swift" and line.strip().startswith("struct CapabilityCommand:"):
-                docs = []
-                continue
             text = "\n".join(docs)
             content = re.sub(r"^- Warning: This [^\n]+\n*", "", text)
             if not content.startswith("## Swift usage\n"):
@@ -177,7 +170,7 @@ def inline(text):
         output.append(escape(text[position:match.start()]))
         if match["article"]:
             name = match["article"]
-            destination = "start" if name == "IMAP" else "imapclient" if name == "Client-IMAPClient" else "commands-capabilitycommand" if name == "CapabilityCommand" else name.lower()
+            destination = "start" if name == "IMAP" else "imapclient" if name == "Client-IMAPClient" else name.lower()
             label = "IMAP walkthroughs" if name == "IMAP" else name.split("-")[-1] + " walkthrough"
             output.append(f'<a href="#{escape(destination, quote=True)}">{escape(label)}</a>')
         elif match["label"]:
@@ -288,7 +281,7 @@ def abstract(docs):
     """Keep the original abstract as the topic summary after usage moves above it."""
     if "## Purpose" in docs:
         docs = docs[docs.index("## Purpose") + 1:]
-    return next(line for line in docs if line.strip() and not line.startswith(("#", "- Warning:")))
+    return next(line for line in docs if line.strip() and not line.startswith("#"))
 
 
 def wire_before_construction(source):
@@ -371,7 +364,7 @@ def render():
         for name in re.findall(r"^(?:(?:public|private|final|internal)\s+)*(?:class|struct|enum|protocol|typealias) (\w+)", path.read_text(), re.M):
             SYMBOL_TOPICS[name] = topic_id(path.relative_to(SOURCES))
     expected_articles = {article_path(p.relative_to(SOURCES)) for p in source_files}
-    if set((CATALOG / "Articles").glob("*.md")) != {p for p in expected_articles if p.parent.name == "Articles"}:
+    if set((CATALOG / "Articles").glob("*.md")) != expected_articles:
         raise ValueError("The DocC catalog must have exactly one walkthrough article for each IMAP Swift file")
     usage_count = 0
     for path in source_files:
@@ -448,7 +441,7 @@ def render():
 {''.join(articles)}<p id="route-error" role="status" hidden>That topic could not be found. Choose a topic from the sidebar.</p><footer class="companion-footer">Thunderbird iOS · Generated from Swift documentation · <a href="#start">Back to start</a></footer></main></div></body></html>'''
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text(document)
-    print(f"Generated {OUTPUT}: {len(entries)} topics; {usage_count} source usage examples; CapabilityCommand usage lives in its DocC companion")
+    print(f"Generated {OUTPUT}: {len(entries)} topics; {usage_count} declaration-owned usage examples")
 
 
 if __name__ == "__main__":

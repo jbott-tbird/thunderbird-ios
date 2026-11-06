@@ -163,6 +163,8 @@ Document every Swift file under `Core/Sources/IMAP`, including private helpers a
 
 99. Fresh private-profile documentation build and strict conversion passed with all 758-symbol/access/navigator checks. Inspected the rendered CapabilityCommand page and verified Warning, Swift usage, Purpose, Overview, Protocol context, and Walkthrough content, including Swift and IMAP code listings from the companion. Confirmed executable Swift is unchanged and the old standalone walkthrough page is absent. Retained Core/.build/IMAP-contributors-20261106-140256.doccarchive; run-owned temporary artifacts were cleaned. Preparing the focused local commit.
 
+100. At the user’s request, reverted the CapabilityCommand companion move from commit 2cd5b54 without rewriting history. Restored the detailed source header, generated file-end walkthrough, separate Commands-CapabilityCommand article, handler guide, and previous synchronization/archive checks. Earlier navigation and private-group improvements remain. Preserved this workflow history, including the now-reverted attempt, and completed the required private-profile documentation build and strict conversion successfully. All 758-symbol/access/link checks passed. Verified archive: Core/.build/IMAP-contributors-20261106-143207.doccarchive. Run-owned temporary artifacts were cleaned.
+
 ## Reusable procedure (candidate skill outline)
 
 - Resolve repository instructions and preserve existing edits.
