@@ -2,6 +2,12 @@
 
 Private and file-private state, helpers, and restricted setters. Choose the private extraction profile to include their symbol pages.
 
+## Topics
+
+### Categories
+
+- <doc:PrivateImplementationDetailsClient>
+
 ## Access inventory
 
 Generated from SwiftSyntax declarations by `python3 docs/generate_imap_companion.py`. Compiler symbol graphs remain authoritative; implicit synthesized members and dependency APIs are outside this source inventory. Extensions are containers; their individual members are classified separately.

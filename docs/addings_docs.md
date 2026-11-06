@@ -155,6 +155,10 @@ Document every Swift file under `Core/Sources/IMAP`, including private helpers a
 
 95. After normalizing generated inventory file endings, rebuilt the private archive successfully and repeated the navigator-index assertions. All 758-symbol/access/link checks and strict DocC conversion passed. Final archive: Core/.build/IMAP-contributors-20261106-091528.doccarchive. Staged documentation/configuration changes for the local checkpoint; generated build archives and the pre-existing root AGENTS.md are excluded. Run-owned temporary artifacts were cleaned.
 
+96. The screenshot showed Private Implementation Details remained a leaf while the private TLSClientHandler function appeared in an automatic root Functions section. Added a substantive Private Implementation Details > Client category that curates the standalone private helper, giving the private access group a real child and moving the function into its correct access branch. Kept duplicate access headings removed and avoided recreating empty member-only folders. Internal-profile strict conversion filters private-only function curation in a temporary catalog copy; canonical private-profile documentation retains the native symbol link. Updated the workflow and started the required fresh documentation build.
+
+97. Fresh private documentation build and strict conversion passed with all 758-symbol/access/link checks. The generated navigator confirms Private Implementation Details now has a Client child containing TLSClientHandler, with no duplicate root function entry and no repeated access-group headings. Checked the internal-profile curation filter removes the private function link. Retained Core/.build/IMAP-contributors-20261106-092139.doccarchive; run-owned temporary artifacts were cleaned. Preparing the focused local commit.
+
 ## Reusable procedure (candidate skill outline)
 
 - Resolve repository instructions and preserve existing edits.

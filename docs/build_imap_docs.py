@@ -6,6 +6,7 @@ No build occurs without --build. Run --help for access/driver options.
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import shlex
 import shutil
@@ -148,8 +149,19 @@ def main():
             destination = graph_dir / str(index) / graph.name
             destination.parent.mkdir()
             shutil.copy2(graph, destination)
+        catalog = CATALOG
+        if args.access == 'internal':
+            # Keep private-only curation out of the internal profile's strict conversion.
+            catalog = run / 'IMAP.docc'
+            shutil.copytree(CATALOG, catalog)
+            for page in (catalog / 'Categories').glob('PrivateImplementationDetails*.md'):
+                text = re.sub(r'^### Functions\n.*?(?=^## |\Z)', '', page.read_text(), flags=re.M | re.S)
+                topics = re.search(r'^## Topics\n(.*?)(?=^## |\Z)', text, re.M | re.S)
+                if topics and not re.search(r'^- (?:``|<doc:)', topics[1], re.M):
+                    text = text[:topics.start()] + text[topics.end():]
+                page.write_text(text)
         archive = run / 'IMAP.doccarchive'
-        execute(['xcrun', 'docc', 'convert', CATALOG, '--additional-symbol-graph-dir', graph_dir,
+        execute(['xcrun', 'docc', 'convert', catalog, '--additional-symbol-graph-dir', graph_dir,
                  '--output-path', archive, '--warnings-as-errors', '--emit-lmdb-index',
                  '--fallback-display-name', 'IMAP', '--fallback-bundle-identifier', 'org.thunderbird.IMAP'])
         try:

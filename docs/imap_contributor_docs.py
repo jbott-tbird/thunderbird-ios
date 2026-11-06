@@ -225,7 +225,11 @@ def write_navigation(entries):
             for file in sorted({e['file'] for e in members}):
                 if not any(e['file'] == file and not e['owner'] and e['kind'] in ('class', 'struct', 'enum', 'protocol', 'typealias') for e in entries):
                     guides.append('- <doc:' + article_id(file) + '>')
-            if not linked and not guides:
+            private_functions = [e for e in members if title == GROUPS[2] and not e['owner'] and e['kind'] == 'func' and e['access'] in ('private', 'fileprivate')]
+            if private_functions:
+                content += ['', '### Functions', '']
+                content += ['- ``' + symbol(e) + '``' for e in private_functions]
+            if not linked and not guides and not private_functions:
                 (categories / (page_slug + '.md')).unlink(missing_ok=True)
                 continue
             links.append('- <doc:' + page_slug + '>')
