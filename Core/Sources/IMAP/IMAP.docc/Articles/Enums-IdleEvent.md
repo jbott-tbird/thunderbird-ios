@@ -4,9 +4,7 @@ Read the concrete inputs, protocol syntax, and parsed results associated with Id
 
 ## Code connection
 
-This article accompanies ``IdleEvent`` and explains the implementation in `Core/Sources/IMAP/Enums/IdleEvent.swift`.
-
-For API contracts, see ``IdleEvent``. Return to <doc:IMAP> to browse the other IMAP walkthroughs.
+This walkthrough documents ``IdleEvent`` in `Core/Sources/IMAP/Enums/IdleEvent.swift`. Read the declaration-attached usage, API contracts, and access notices on those symbol pages, including in Documentation Preview. Return to <doc:IMAP> for the source-folder index and access inventories.
 
 ## Walkthrough
 

@@ -5,6 +5,8 @@
 import NIOCore
 import NIOIMAP
 
+/// - Warning: This struct is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
 /// ## Swift usage
 ///
 /// ```swift
@@ -13,12 +15,13 @@ import NIOIMAP
 /// // Read identifiers and flags using mailbox UID 101, not position 101.
 /// try await select(mailbox: MailboxName("INBOX"))
 /// let messages = UIDSet(UID(rawValue: 101))
-/// let command = UIDFetchCommand(messages, attributes: [.uid, .flags])
 ///
 /// // Representative IMAP exchange; execute chooses the actual tag.
 /// // C: A001 UID FETCH 101 (UID FLAGS)
 /// // S: * 2 FETCH (UID 101 FLAGS (\Seen))
 /// // S: A001 OK FETCH completed
+///
+/// let command = UIDFetchCommand(messages, attributes: [.uid, .flags])
 ///
 /// // Send the command and wait for completion; failures throw.
 /// let fetched = try await execute(command: command)
@@ -56,7 +59,50 @@ import NIOIMAP
 /// See [RFC 3501, section 6.4.5](https://www.rfc-editor.org/rfc/rfc3501.html#section-6.4.5).
 /// `UID` commands use mailbox-scoped identifiers; see [RFC 3501, section
 /// 6.4.8](https://www.rfc-editor.org/rfc/rfc3501.html#section-6.4.8).
-///
+
+struct UIDFetchCommand: IMAPCommand {
+    /// The nonempty message identifier set in the selected mailbox.
+
+    let identifiers: UIDSetNonEmpty
+
+    /// The message or mailbox attributes requested by the command.
+
+    let attributes: [FetchAttribute]
+
+    /// Creates the `UID FETCH` command.
+    ///
+    /// - Parameters:
+    ///   - identifiers: A nonempty set of message identifiers in the selected mailbox.
+    ///   - attributes: The attributes to request for each message or mailbox.
+
+    init(_ identifiers: UIDSetNonEmpty, attributes: [FetchAttribute]) {
+        self.identifiers = identifiers
+        self.attributes = attributes
+    }
+
+    // MARK: IMAPCommand
+    /// The value delivered when the command completes successfully.
+
+    typealias Result = [SequenceNumber: Message]
+
+    /// The response handler that produces this command's result.
+
+    typealias Handler = FetchHandler
+
+    /// The readable command name used in logs and error descriptions.
+
+    var name: String { "fetch" }
+
+    /// Creates the wire command with the supplied client tag.
+    ///
+    /// - Parameter tag: The identifier used to associate the server completion with this command.
+    /// - Returns: The NIOIMAP command ready for encoding and transmission.
+
+    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
+        TaggedCommand(tag: tag, command: .uidFetch(.set(identifiers), attributes, []))
+    }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Commands-UIDFetchCommand
 /// }
@@ -124,38 +170,3 @@ import NIOIMAP
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-struct UIDFetchCommand: IMAPCommand {
-    /// The nonempty message identifier set in the selected mailbox.
-    let identifiers: UIDSetNonEmpty
-
-    /// The message or mailbox attributes requested by the command.
-    let attributes: [FetchAttribute]
-
-    /// Creates the `UID FETCH` command.
-    ///
-    /// - Parameters:
-    ///   - identifiers: A nonempty set of message identifiers in the selected mailbox.
-    ///   - attributes: The attributes to request for each message or mailbox.
-    init(_ identifiers: UIDSetNonEmpty, attributes: [FetchAttribute]) {
-        self.identifiers = identifiers
-        self.attributes = attributes
-    }
-
-    // MARK: IMAPCommand
-    /// The value delivered when the command completes successfully.
-    typealias Result = [SequenceNumber: Message]
-
-    /// The response handler that produces this command's result.
-    typealias Handler = FetchHandler
-
-    /// The readable command name used in logs and error descriptions.
-    var name: String { "fetch" }
-
-    /// Creates the wire command with the supplied client tag.
-    ///
-    /// - Parameter tag: The identifier used to associate the server completion with this command.
-    /// - Returns: The NIOIMAP command ready for encoding and transmission.
-    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
-        TaggedCommand(tag: tag, command: .uidFetch(.set(identifiers), attributes, []))
-    }
-}

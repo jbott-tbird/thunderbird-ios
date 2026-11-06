@@ -4,9 +4,7 @@ Read the concrete inputs, protocol syntax, and parsed results associated with UI
 
 ## Code connection
 
-This article accompanies ``IMAPClient`` and explains the implementation in `Core/Sources/IMAP/Commands/UIDCopyCommand.swift`.
-
-For API contracts, see ``IMAPClient``. Return to <doc:IMAP> to browse the other IMAP walkthroughs.
+This walkthrough documents ``UIDCopyCommand`` in `Core/Sources/IMAP/Commands/UIDCopyCommand.swift`. Read the declaration-attached usage, API contracts, and access notices on those symbol pages, including in Documentation Preview. Return to <doc:IMAP> for the source-folder index and access inventories.
 
 ## Swift usage
 
@@ -18,11 +16,12 @@ try await select(mailbox: MailboxName("INBOX"))
 // Archive must already exist.
 let identifiers = MessageIdentifierRange<UID>(101...102)
 let messages = UIDSet(range: identifiers)
-let command = UIDCopyCommand(messages, to: MailboxName("Archive"))
 
 // Representative IMAP exchange; execute chooses the actual tag.
 // C: A001 UID COPY 101:102 "Archive"
 // S: A001 OK COPY completed
+
+let command = UIDCopyCommand(messages, to: MailboxName("Archive"))
 
 // Send the command and wait for completion; failures throw.
 try await execute(command: command)

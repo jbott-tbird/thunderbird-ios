@@ -6,6 +6,8 @@ import Foundation
 import NIOCore
 import NIOIMAPCore
 
+/// - Warning: This struct is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
 /// ## Swift usage
 ///
 /// ```swift
@@ -15,13 +17,14 @@ import NIOIMAPCore
 /// try await select(mailbox: MailboxName("INBOX"))
 /// let positions = MessageIdentifierRange<SequenceNumber>(2...3)
 /// let messages = SequenceSet(range: positions)
-/// let command = FetchCommand(messages, attributes: [.uid, .flags])
 ///
 /// // Representative IMAP exchange; execute chooses the actual tag.
 /// // C: A001 FETCH 2:3 (UID FLAGS)
 /// // S: * 2 FETCH (UID 101 FLAGS (\Seen))
 /// // S: * 3 FETCH (UID 102 FLAGS ())
 /// // S: A001 OK FETCH completed
+///
+/// let command = FetchCommand(messages, attributes: [.uid, .flags])
 ///
 /// // Send the command and wait for completion; failures throw.
 /// let fetched = try await execute(command: command)
@@ -57,7 +60,205 @@ import NIOIMAPCore
 /// an expunge, so use the `UID` variant when addressing messages by cached stable identifiers.
 ///
 /// See [RFC 3501, section 6.4.5](https://www.rfc-editor.org/rfc/rfc3501.html#section-6.4.5).
+
+struct FetchCommand: IMAPCommand {
+    /// The nonempty message identifier set in the selected mailbox.
+
+    let identifiers: MessageIdentifierSetNonEmpty<SequenceNumber>
+
+    /// The message or mailbox attributes requested by the command.
+
+    let attributes: [FetchAttribute]
+
+    /// Creates the `FETCH` command.
+    ///
+    /// - Parameters:
+    ///   - identifiers: A nonempty set of message identifiers in the selected mailbox.
+    ///   - attributes: The attributes to request for each message or mailbox.
+
+    init(_ identifiers: MessageIdentifierSetNonEmpty<SequenceNumber>, attributes: [FetchAttribute]) {
+        self.identifiers = identifiers
+        self.attributes = attributes
+    }
+
+    // MARK: IMAPCommand
+    /// The value delivered when the command completes successfully.
+
+    typealias Result = [SequenceNumber: Message]
+
+    /// The response handler that produces this command's result.
+
+    typealias Handler = FetchHandler
+
+    /// The readable command name used in logs and error descriptions.
+
+    var name: String { "fetch" }
+
+    /// Creates the wire command with the supplied client tag.
+    ///
+    /// - Parameter tag: The identifier used to associate the server completion with this command.
+    /// - Returns: The NIOIMAP command ready for encoding and transmission.
+
+    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
+        TaggedCommand(tag: tag, command: .fetch(.set(identifiers), attributes, []))
+    }
+}
+
+/// - Warning: This class is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
 ///
+/// ## Swift usage
+///
+/// ```swift
+/// // Inside the IMAP module, with an existing connected NIO channel:
+/// let promise = channel.eventLoop.makePromise(of: FetchHandler.Result.self)
+/// let handler = FetchHandler(tag: "A001", promise: promise)
+/// try await channel.pipeline.addHandler(handler).get()
+/// let result = promise.futureResult
+/// ```
+///
+/// This pipeline setup requires an existing Channel named channel and an async throwing context. It
+/// installs the response collector without sending a command. Its future completes only when the
+/// handler processes a completion or error; the client executor normally manages writing, timeout, and
+///
+/// ## Purpose
+///
+/// Assembles `FETCH` attributes and complete streamed literals into messages keyed by sequence number.
+///
+/// ## Overview
+///
+/// Use this for both `FETCH` and `UID FETCH` to turn NIOIMAP's incremental callbacks into
+/// complete domain snapshots. A start callback supplies the sequence number, simple
+/// attributes become Message.Component values, and a finish callback stores the message.
+/// Body literals may arrive across many buffers; only supported body sections with the
+/// expected byte count become body-part components.
+///
+/// ## Protocol context
+///
+/// RFC 3501 permits multiple `FETCH` responses before the tagged completion. The handler
+/// returns its dictionary on `OK` and fails on `NO` or `BAD`. It skips attributes the component
+/// decoder cannot represent and does not use response tags to isolate concurrent commands.
+///
+/// Mutable response state is intended to be used on the channel event loop.
+
+class FetchHandler: IMAPCommandHandler, @unchecked Sendable {
+    /// The fetched message snapshots keyed by sequence number.
+
+    var messages: Result = [:]
+
+    /// Whether a `FETCH` literal is currently being assembled.
+
+    var isStreaming: Bool { streaming != nil }
+
+    /// - Warning: This property is private. It is part of the IMAP implementation and can be used only within the enclosing type and its extensions in the same Swift file.
+    ///
+    /// The current literal kind, accumulated bytes, and expected byte count.
+
+    private var streaming: (kind: StreamingKind, data: Data, byteCount: Int)?
+
+    /// - Warning: This property is private. It is part of the IMAP implementation and can be used only within the enclosing type and its extensions in the same Swift file.
+    ///
+    /// The sequence number of the message currently being assembled.
+
+    private var sequenceNumber: SequenceNumber?
+
+    /// - Warning: This property is private. It is part of the IMAP implementation and can be used only within the enclosing type and its extensions in the same Swift file.
+    ///
+    /// The decoded attributes accumulated for the current message.
+
+    private var components: [Message.Component] = []
+
+    // MARK: IMAPCommandHandler
+    /// The decoded inbound value accepted by this handler.
+
+    typealias InboundIn = Response
+
+    /// The inbound value forwarded to the next handler.
+
+    typealias InboundOut = Response
+
+    /// The value delivered when the command completes successfully.
+
+    typealias Result = [SequenceNumber: Message]
+
+    /// The latest captured tagged `CLIENTBUG` diagnostic, or `nil` when absent.
+
+    var clientBug: String? = nil
+
+    /// The event-loop promise completed with the command result or an error.
+
+    let promise: EventLoopPromise<Result>
+
+    /// The client-generated tag assigned to the pending command.
+
+    let tag: String
+
+    /// Creates a response handler for one command.
+    ///
+    /// - Parameters:
+    ///   - tag: The client tag assigned to the command.
+    ///   - promise: The event-loop promise to complete with the result or a server error.
+
+    required init(tag: String, promise: EventLoopPromise<Result>) {
+        self.promise = promise
+        self.tag = tag
+    }
+
+    /// Processes a decoded response, updates the pending result, and forwards the response.
+    ///
+    /// - Parameters:
+    ///   - context: The channel context used to forward inbound data.
+    ///   - data: A wrapped NIOIMAP response, including command completion or untagged data.
+
+    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+        let response: Response = unwrapInboundIn(data)
+        clientBug = response.clientBug
+        switch response {
+        case .tagged(let taggedResponse):
+            switch taggedResponse.state {
+            case .bad(let text), .no(let text):
+                promise.fail(IMAPError.commandFailed(text.text))
+            case .ok:
+                promise.succeed(messages)
+            }
+        case .fetch(let response):
+            switch response {
+            case .start(let sequenceNumber):
+                self.sequenceNumber = sequenceNumber
+            case .simpleAttribute(let attribute):
+                guard let component: Message.Component = Message.Component(attribute) else { break }
+                components.append(component)
+            case .streamingBegin(let kind, let byteCount):
+                streaming = (kind, Data(), byteCount)
+            case .streamingBytes(let bytes):
+                streaming?.data.append(Data(bytes.readableBytesView))
+            case .streamingEnd:
+                if let streaming {
+                    switch streaming.kind {
+                    case .body(let section, _):
+                        guard streaming.data.count == streaming.byteCount else { break }
+                        components.append(.bodyPart(section, streaming.data))
+                    default:
+                        break
+                    }
+                }
+                streaming = nil
+            case .finish:
+                if let sequenceNumber {
+                    messages[sequenceNumber] = Message(components)
+                }
+                sequenceNumber = nil
+                components = []
+            default:
+                break
+            }
+        default:
+            break
+        }
+        context.fireChannelRead(data)
+    }
+
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Commands-FetchCommand
 /// }
@@ -118,172 +319,3 @@ import NIOIMAPCore
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-struct FetchCommand: IMAPCommand {
-    /// The nonempty message identifier set in the selected mailbox.
-    let identifiers: MessageIdentifierSetNonEmpty<SequenceNumber>
-
-    /// The message or mailbox attributes requested by the command.
-    let attributes: [FetchAttribute]
-
-    /// Creates the `FETCH` command.
-    ///
-    /// - Parameters:
-    ///   - identifiers: A nonempty set of message identifiers in the selected mailbox.
-    ///   - attributes: The attributes to request for each message or mailbox.
-    init(_ identifiers: MessageIdentifierSetNonEmpty<SequenceNumber>, attributes: [FetchAttribute]) {
-        self.identifiers = identifiers
-        self.attributes = attributes
-    }
-
-    // MARK: IMAPCommand
-    /// The value delivered when the command completes successfully.
-    typealias Result = [SequenceNumber: Message]
-
-    /// The response handler that produces this command's result.
-    typealias Handler = FetchHandler
-
-    /// The readable command name used in logs and error descriptions.
-    var name: String { "fetch" }
-
-    /// Creates the wire command with the supplied client tag.
-    ///
-    /// - Parameter tag: The identifier used to associate the server completion with this command.
-    /// - Returns: The NIOIMAP command ready for encoding and transmission.
-    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
-        TaggedCommand(tag: tag, command: .fetch(.set(identifiers), attributes, []))
-    }
-}
-
-/// ## Swift usage
-///
-/// ```swift
-/// // Inside the IMAP module, with an existing connected NIO channel:
-/// let promise = channel.eventLoop.makePromise(of: FetchHandler.Result.self)
-/// let handler = FetchHandler(tag: "A001", promise: promise)
-/// try await channel.pipeline.addHandler(handler).get()
-/// let result = promise.futureResult
-/// ```
-///
-/// This pipeline setup requires an existing Channel named channel and an async throwing context. It
-/// installs the response collector without sending a command. Its future completes only when the
-/// handler processes a completion or error; the client executor normally manages writing, timeout, and
-/// removal.
-///
-/// ## Purpose
-///
-/// Assembles `FETCH` attributes and complete streamed literals into messages keyed by sequence number.
-///
-/// ## Overview
-///
-/// Use this for both `FETCH` and `UID FETCH` to turn NIOIMAP's incremental callbacks into
-/// complete domain snapshots. A start callback supplies the sequence number, simple
-/// attributes become Message.Component values, and a finish callback stores the message.
-/// Body literals may arrive across many buffers; only supported body sections with the
-/// expected byte count become body-part components.
-///
-/// ## Protocol context
-///
-/// RFC 3501 permits multiple `FETCH` responses before the tagged completion. The handler
-/// returns its dictionary on `OK` and fails on `NO` or `BAD`. It skips attributes the component
-/// decoder cannot represent and does not use response tags to isolate concurrent commands.
-///
-/// Mutable response state is intended to be used on the channel event loop.
-class FetchHandler: IMAPCommandHandler, @unchecked Sendable {
-    /// The fetched message snapshots keyed by sequence number.
-    var messages: Result = [:]
-
-    /// Whether a `FETCH` literal is currently being assembled.
-    var isStreaming: Bool { streaming != nil }
-
-    /// The current literal kind, accumulated bytes, and expected byte count.
-    private var streaming: (kind: StreamingKind, data: Data, byteCount: Int)?
-
-    /// The sequence number of the message currently being assembled.
-    private var sequenceNumber: SequenceNumber?
-
-    /// The decoded attributes accumulated for the current message.
-    private var components: [Message.Component] = []
-
-    // MARK: IMAPCommandHandler
-    /// The decoded inbound value accepted by this handler.
-    typealias InboundIn = Response
-
-    /// The inbound value forwarded to the next handler.
-    typealias InboundOut = Response
-
-    /// The value delivered when the command completes successfully.
-    typealias Result = [SequenceNumber: Message]
-
-    /// The latest captured tagged `CLIENTBUG` diagnostic, or `nil` when absent.
-    var clientBug: String? = nil
-
-    /// The event-loop promise completed with the command result or an error.
-    let promise: EventLoopPromise<Result>
-
-    /// The client-generated tag assigned to the pending command.
-    let tag: String
-
-    /// Creates a response handler for one command.
-    ///
-    /// - Parameters:
-    ///   - tag: The client tag assigned to the command.
-    ///   - promise: The event-loop promise to complete with the result or a server error.
-    required init(tag: String, promise: EventLoopPromise<Result>) {
-        self.promise = promise
-        self.tag = tag
-    }
-
-    /// Processes a decoded response, updates the pending result, and forwards the response.
-    ///
-    /// - Parameters:
-    ///   - context: The channel context used to forward inbound data.
-    ///   - data: A wrapped NIOIMAP response, including command completion or untagged data.
-    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
-        let response: Response = unwrapInboundIn(data)
-        clientBug = response.clientBug
-        switch response {
-        case .tagged(let taggedResponse):
-            switch taggedResponse.state {
-            case .bad(let text), .no(let text):
-                promise.fail(IMAPError.commandFailed(text.text))
-            case .ok:
-                promise.succeed(messages)
-            }
-        case .fetch(let response):
-            switch response {
-            case .start(let sequenceNumber):
-                self.sequenceNumber = sequenceNumber
-            case .simpleAttribute(let attribute):
-                guard let component: Message.Component = Message.Component(attribute) else { break }
-                components.append(component)
-            case .streamingBegin(let kind, let byteCount):
-                streaming = (kind, Data(), byteCount)
-            case .streamingBytes(let bytes):
-                streaming?.data.append(Data(bytes.readableBytesView))
-            case .streamingEnd:
-                if let streaming {
-                    switch streaming.kind {
-                    case .body(let section, _):
-                        guard streaming.data.count == streaming.byteCount else { break }
-                        components.append(.bodyPart(section, streaming.data))
-                    default:
-                        break
-                    }
-                }
-                streaming = nil
-            case .finish:
-                if let sequenceNumber {
-                    messages[sequenceNumber] = Message(components)
-                }
-                sequenceNumber = nil
-                components = []
-            default:
-                break
-            }
-        default:
-            break
-        }
-        context.fireChannelRead(data)
-    }
-
-}

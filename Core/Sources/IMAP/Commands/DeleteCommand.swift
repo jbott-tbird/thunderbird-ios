@@ -5,17 +5,20 @@
 import NIOCore
 import NIOIMAP
 
+/// - Warning: This struct is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
 /// ## Swift usage
 ///
 /// ```swift
 /// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
 /// // after connecting and authenticating.
 /// // Delete the existing Old Projects mailbox and its contents.
-/// let command = DeleteCommand(MailboxName("Old Projects"))
 ///
 /// // Representative IMAP exchange; execute chooses the actual tag.
 /// // C: A001 DELETE "Old Projects"
 /// // S: A001 OK DELETE completed
+///
+/// let command = DeleteCommand(MailboxName("Old Projects"))
 ///
 /// // Send the command and wait for completion; failures throw.
 /// try await execute(command: command)
@@ -45,7 +48,43 @@ import NIOIMAP
 /// on success and does not return a list of removed messages or hierarchy changes.
 ///
 /// See [RFC 3501, section 6.3.4](https://www.rfc-editor.org/rfc/rfc3501.html#section-6.3.4).
-///
+
+struct DeleteCommand: IMAPCommand {
+    /// The mailbox name sent as a command argument.
+
+    let mailboxName: MailboxName
+
+    /// Creates the `DELETE` command.
+    ///
+    /// - Parameter mailboxName: The mailbox name sent to the server.
+
+    init(_ mailboxName: MailboxName) {
+        self.mailboxName = mailboxName
+    }
+
+    // MARK: IMAPCommand
+    /// The value delivered when the command completes successfully.
+
+    typealias Result = Void
+
+    /// The response handler that produces this command's result.
+
+    typealias Handler = VoidResultHandler
+
+    /// The readable command name used in logs and error descriptions.
+
+    var name: String { "delete \"\(mailboxName)\"" }
+
+    /// Creates the wire command with the supplied client tag.
+    ///
+    /// - Parameter tag: The identifier used to associate the server completion with this command.
+    /// - Returns: The NIOIMAP command ready for encoding and transmission.
+
+    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
+        TaggedCommand(tag: tag, command: .delete(mailboxName))
+    }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Commands-DeleteCommand
 /// }
@@ -107,32 +146,3 @@ import NIOIMAP
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-struct DeleteCommand: IMAPCommand {
-    /// The mailbox name sent as a command argument.
-    let mailboxName: MailboxName
-
-    /// Creates the `DELETE` command.
-    ///
-    /// - Parameter mailboxName: The mailbox name sent to the server.
-    init(_ mailboxName: MailboxName) {
-        self.mailboxName = mailboxName
-    }
-
-    // MARK: IMAPCommand
-    /// The value delivered when the command completes successfully.
-    typealias Result = Void
-
-    /// The response handler that produces this command's result.
-    typealias Handler = VoidResultHandler
-
-    /// The readable command name used in logs and error descriptions.
-    var name: String { "delete \"\(mailboxName)\"" }
-
-    /// Creates the wire command with the supplied client tag.
-    ///
-    /// - Parameter tag: The identifier used to associate the server completion with this command.
-    /// - Returns: The NIOIMAP command ready for encoding and transmission.
-    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
-        TaggedCommand(tag: tag, command: .delete(mailboxName))
-    }
-}

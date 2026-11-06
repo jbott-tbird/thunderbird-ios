@@ -5,18 +5,21 @@
 import NIOCore
 import NIOIMAP
 
+/// - Warning: This struct is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
 /// ## Swift usage
 ///
 /// ```swift
 /// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
 /// // after connecting and authenticating to a server advertising NAMESPACE.
 /// // Ask for mailbox namespace prefixes and hierarchy delimiters.
-/// let command = NamespaceCommand()
 ///
 /// // Representative IMAP exchange; execute chooses the actual tag.
 /// // C: A001 NAMESPACE
 /// // S: * NAMESPACE (("" "/")) NIL NIL
 /// // S: A001 OK NAMESPACE completed
+///
+/// let command = NamespaceCommand()
 ///
 /// // Send the command and wait for completion; failures throw.
 /// let namespaces = try await execute(command: command)
@@ -48,7 +51,225 @@ import NIOIMAP
 /// while preserving their Scope. No mailbox enumeration or message data is returned.
 ///
 /// See [RFC 2342, section 5](https://www.rfc-editor.org/rfc/rfc2342.html#section-5).
+
+struct NamespaceCommand: IMAPCommand {
+
+    // MARK: IMAPCommand
+    /// The value delivered when the command completes successfully.
+
+    typealias Result = [Namespace]
+
+    /// The response handler that produces this command's result.
+
+    typealias Handler = NamespaceHandler
+
+    /// The readable command name used in logs and error descriptions.
+
+    var name: String { "namespace" }
+
+    /// Creates the wire command with the supplied client tag.
+    ///
+    /// - Parameter tag: The identifier used to associate the server completion with this command.
+    /// - Returns: The NIOIMAP command ready for encoding and transmission.
+
+    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
+        TaggedCommand(tag: tag, command: .namespace)
+    }
+}
+
+/// - Warning: This class is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
 ///
+/// ## Swift usage
+///
+/// ```swift
+/// // Inside the IMAP module, with an existing connected NIO channel:
+/// let promise = channel.eventLoop.makePromise(of: NamespaceHandler.Result.self)
+/// let handler = NamespaceHandler(tag: "A001", promise: promise)
+/// try await channel.pipeline.addHandler(handler).get()
+/// let result = promise.futureResult
+/// ```
+///
+/// This pipeline setup requires an existing Channel named channel and an async throwing context. It
+/// installs the response collector without sending a command. Its future completes only when the
+/// handler processes a completion or error; the client executor normally manages writing, timeout, and
+///
+/// ## Purpose
+///
+/// Flattens namespace responses into a collection retaining each namespace scope.
+///
+/// ## Overview
+///
+/// Use this to convert the three NIOIMAP namespace groups into one filterable array.
+/// Personal descriptions are appended first, then shared descriptions, then other-user
+/// descriptions; each gets its source Scope so consumers can distinguish mailbox roots.
+/// The prefix is decoded from bytes and the optional server delimiter is preserved.
+///
+/// ## Protocol context
+///
+/// RFC 2342 groups these descriptions by access scope rather than by mailbox contents.
+/// The result is delivered at tagged `OK`; `NO` or `BAD` fails it. This collector does not
+/// list the actual mailboxes below each prefix.
+///
+/// Mutable response state is intended to be used on the channel event loop.
+
+class NamespaceHandler: IMAPCommandHandler, @unchecked Sendable {
+
+    // MARK: IMAPCommandHandler
+    /// The decoded inbound value accepted by this handler.
+
+    typealias InboundIn = Response
+
+    /// The inbound value forwarded to the next handler.
+
+    typealias InboundOut = Response
+
+    /// The value delivered when the command completes successfully.
+
+    typealias Result = [Namespace]
+
+    /// The flattened namespace descriptions collected from the response.
+
+    var namespaces: [Namespace] = []
+
+    /// The latest captured tagged `CLIENTBUG` diagnostic, or `nil` when absent.
+
+    var clientBug: String? = nil
+
+    /// The event-loop promise completed with the command result or an error.
+
+    let promise: EventLoopPromise<Result>
+
+    /// The client-generated tag assigned to the pending command.
+
+    let tag: String
+
+    /// Creates a response handler for one command.
+    ///
+    /// - Parameters:
+    ///   - tag: The client tag assigned to the command.
+    ///   - promise: The event-loop promise to complete with the result or a server error.
+
+    required init(tag: String, promise: EventLoopPromise<Result>) {
+        self.promise = promise
+        self.tag = tag
+    }
+
+    /// Processes a decoded response, updates the pending result, and forwards the response.
+    ///
+    /// - Parameters:
+    ///   - context: The channel context used to forward inbound data.
+    ///   - data: A wrapped NIOIMAP response, including command completion or untagged data.
+
+    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+        let response: Response = unwrapInboundIn(data)
+        clientBug = response.clientBug
+        switch response {
+        case .tagged(let taggedResponse):
+            switch taggedResponse.state {
+            case .bad(let text), .no(let text):
+                promise.fail(IMAPError.commandFailed(text.text))
+            case .ok:
+                promise.succeed(namespaces)
+            }
+        case .untagged(let payload):
+            switch payload {
+            case .mailboxData(.namespace(let response)):
+                // Map scoped NIO namespace descriptions into single, filterable collection
+                for description in response.userNamespace {
+                    namespaces.append(Namespace(.user, description: description))
+                }
+                for description in response.sharedNamespace {
+                    namespaces.append(Namespace(.shared, description: description))
+                }
+                for description in response.otherUserNamespace {
+                    namespaces.append(Namespace(.other, description: description))
+                }
+            default:
+                break
+            }
+        default:
+            break
+        }
+        context.fireChannelRead(data)
+    }
+}
+
+/// - Warning: This extension is not public. It groups IMAP implementation helpers whose default access is limited to this Swift source file.
+///
+/// ## Swift usage
+///
+/// ```swift
+/// let description = NamespaceDescription(
+///     string: ByteBuffer(string: "Shared/"),
+///     char: "/",
+///     responseExtensions: [:]
+/// )
+/// let namespace = Namespace(.shared, description: description)
+/// ```
+///
+/// Only in NamespaceCommand.swift, where this private initializer is visible. The bridge preserves the
+/// supplied scope, prefix, and delimiter; it does not discover namespaces itself.
+///
+/// ## Purpose
+///
+/// Bridges NIO namespace descriptions while retaining their response scope.
+///
+/// ## Overview
+///
+/// Use this bridge when a namespace response supplies a description separately from
+/// its group. The caller supplies Scope, while this initializer copies the server's
+/// prefix and delimiter without substituting the local default delimiter for nil.
+/// That distinction preserves flat namespaces described by RFC 2342.
+
+private extension Namespace {
+    /// Creates the `NAMESPACE` command.
+    ///
+    /// - Parameters:
+    ///
+    /// Creates a namespace from the server description.
+    ///
+    /// - Parameters:
+    ///   - scope: The personal, shared, or other-user response group.
+    ///   - description: The server-supplied prefix and optional hierarchy delimiter.
+
+    init(_ scope: Scope, description: NamespaceDescription) {
+        self.init(scope, delimiter: description.delimiter, prefix: description.prefix)
+    }
+}
+
+/// - Warning: This extension is not public. It groups IMAP implementation helpers whose default access is limited to this Swift source file.
+///
+/// ## Swift usage
+///
+/// ```swift
+/// func decodedPrefix(of description: NamespaceDescription) -> String {
+///     description.prefix
+/// }
+/// ```
+///
+/// Only in NamespaceCommand.swift. Given a description from the namespace decoder, read its prefix as a
+/// Swift string.
+///
+/// ## Purpose
+///
+/// Decodes a namespace prefix from its NIO byte buffer.
+///
+/// ## Overview
+///
+/// Use this at the boundary between NIO byte buffers and the domain namespace model.
+/// The readable prefix bytes become a Swift string; invalid UTF-8 sequences are replaced.
+/// The helper does not remove delimiters, normalize paths, or enumerate mailboxes.
+///
+/// ## Protocol context
+///
+/// RFC 2342 describes the prefix as the name segment used to address that namespace.
+
+private extension NamespaceDescription {
+    /// The UTF-8 namespace prefix decoded from the server response.
+
+    var prefix: String { String(decoding: string.readableBytesView, as: UTF8.self) }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Commands-NamespaceCommand
 /// }
@@ -106,197 +327,3 @@ import NIOIMAP
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-struct NamespaceCommand: IMAPCommand {
-
-    // MARK: IMAPCommand
-    /// The value delivered when the command completes successfully.
-    typealias Result = [Namespace]
-
-    /// The response handler that produces this command's result.
-    typealias Handler = NamespaceHandler
-
-    /// The readable command name used in logs and error descriptions.
-    var name: String { "namespace" }
-
-    /// Creates the wire command with the supplied client tag.
-    ///
-    /// - Parameter tag: The identifier used to associate the server completion with this command.
-    /// - Returns: The NIOIMAP command ready for encoding and transmission.
-    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
-        TaggedCommand(tag: tag, command: .namespace)
-    }
-}
-
-/// ## Swift usage
-///
-/// ```swift
-/// // Inside the IMAP module, with an existing connected NIO channel:
-/// let promise = channel.eventLoop.makePromise(of: NamespaceHandler.Result.self)
-/// let handler = NamespaceHandler(tag: "A001", promise: promise)
-/// try await channel.pipeline.addHandler(handler).get()
-/// let result = promise.futureResult
-/// ```
-///
-/// This pipeline setup requires an existing Channel named channel and an async throwing context. It
-/// installs the response collector without sending a command. Its future completes only when the
-/// handler processes a completion or error; the client executor normally manages writing, timeout, and
-/// removal.
-///
-/// ## Purpose
-///
-/// Flattens namespace responses into a collection retaining each namespace scope.
-///
-/// ## Overview
-///
-/// Use this to convert the three NIOIMAP namespace groups into one filterable array.
-/// Personal descriptions are appended first, then shared descriptions, then other-user
-/// descriptions; each gets its source Scope so consumers can distinguish mailbox roots.
-/// The prefix is decoded from bytes and the optional server delimiter is preserved.
-///
-/// ## Protocol context
-///
-/// RFC 2342 groups these descriptions by access scope rather than by mailbox contents.
-/// The result is delivered at tagged `OK`; `NO` or `BAD` fails it. This collector does not
-/// list the actual mailboxes below each prefix.
-///
-/// Mutable response state is intended to be used on the channel event loop.
-class NamespaceHandler: IMAPCommandHandler, @unchecked Sendable {
-
-    // MARK: IMAPCommandHandler
-    /// The decoded inbound value accepted by this handler.
-    typealias InboundIn = Response
-
-    /// The inbound value forwarded to the next handler.
-    typealias InboundOut = Response
-
-    /// The value delivered when the command completes successfully.
-    typealias Result = [Namespace]
-
-    /// The flattened namespace descriptions collected from the response.
-    var namespaces: [Namespace] = []
-
-    /// The latest captured tagged `CLIENTBUG` diagnostic, or `nil` when absent.
-    var clientBug: String? = nil
-
-    /// The event-loop promise completed with the command result or an error.
-    let promise: EventLoopPromise<Result>
-
-    /// The client-generated tag assigned to the pending command.
-    let tag: String
-
-    /// Creates a response handler for one command.
-    ///
-    /// - Parameters:
-    ///   - tag: The client tag assigned to the command.
-    ///   - promise: The event-loop promise to complete with the result or a server error.
-    required init(tag: String, promise: EventLoopPromise<Result>) {
-        self.promise = promise
-        self.tag = tag
-    }
-
-    /// Processes a decoded response, updates the pending result, and forwards the response.
-    ///
-    /// - Parameters:
-    ///   - context: The channel context used to forward inbound data.
-    ///   - data: A wrapped NIOIMAP response, including command completion or untagged data.
-    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
-        let response: Response = unwrapInboundIn(data)
-        clientBug = response.clientBug
-        switch response {
-        case .tagged(let taggedResponse):
-            switch taggedResponse.state {
-            case .bad(let text), .no(let text):
-                promise.fail(IMAPError.commandFailed(text.text))
-            case .ok:
-                promise.succeed(namespaces)
-            }
-        case .untagged(let payload):
-            switch payload {
-            case .mailboxData(.namespace(let response)):
-                // Map scoped NIO namespace descriptions into single, filterable collection
-                for description in response.userNamespace {
-                    namespaces.append(Namespace(.user, description: description))
-                }
-                for description in response.sharedNamespace {
-                    namespaces.append(Namespace(.shared, description: description))
-                }
-                for description in response.otherUserNamespace {
-                    namespaces.append(Namespace(.other, description: description))
-                }
-            default:
-                break
-            }
-        default:
-            break
-        }
-        context.fireChannelRead(data)
-    }
-}
-
-/// ## Swift usage
-///
-/// ```swift
-/// let description = NamespaceDescription(
-///     string: ByteBuffer(string: "Shared/"),
-///     char: "/",
-///     responseExtensions: [:]
-/// )
-/// let namespace = Namespace(.shared, description: description)
-/// ```
-///
-/// Only in NamespaceCommand.swift, where this private initializer is visible. The bridge preserves the
-/// supplied scope, prefix, and delimiter; it does not discover namespaces itself.
-///
-/// ## Purpose
-///
-/// Bridges NIO namespace descriptions while retaining their response scope.
-///
-/// ## Overview
-///
-/// Use this bridge when a namespace response supplies a description separately from
-/// its group. The caller supplies Scope, while this initializer copies the server's
-/// prefix and delimiter without substituting the local default delimiter for nil.
-/// That distinction preserves flat namespaces described by RFC 2342.
-private extension Namespace {
-    /// Creates the `NAMESPACE` command.
-    ///
-    /// - Parameters:
-    ///
-    /// Creates a namespace from the server description.
-    ///
-    /// - Parameters:
-    ///   - scope: The personal, shared, or other-user response group.
-    ///   - description: The server-supplied prefix and optional hierarchy delimiter.
-    init(_ scope: Scope, description: NamespaceDescription) {
-        self.init(scope, delimiter: description.delimiter, prefix: description.prefix)
-    }
-}
-
-/// ## Swift usage
-///
-/// ```swift
-/// func decodedPrefix(of description: NamespaceDescription) -> String {
-///     description.prefix
-/// }
-/// ```
-///
-/// Only in NamespaceCommand.swift. Given a description from the namespace decoder, read its prefix as a
-/// Swift string.
-///
-/// ## Purpose
-///
-/// Decodes a namespace prefix from its NIO byte buffer.
-///
-/// ## Overview
-///
-/// Use this at the boundary between NIO byte buffers and the domain namespace model.
-/// The readable prefix bytes become a Swift string; invalid UTF-8 sequences are replaced.
-/// The helper does not remove delimiters, normalize paths, or enumerate mailboxes.
-///
-/// ## Protocol context
-///
-/// RFC 2342 describes the prefix as the name segment used to address that namespace.
-private extension NamespaceDescription {
-    /// The UTF-8 namespace prefix decoded from the server response.
-    var prefix: String { String(decoding: string.readableBytesView, as: UTF8.self) }
-}

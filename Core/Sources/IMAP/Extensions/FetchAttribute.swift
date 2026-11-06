@@ -6,6 +6,100 @@ import NIOIMAPCore
 
 /// An NIOIMAP attribute requested by `FETCH` or `UID FETCH`.
 ///
+
+public typealias FetchAttribute = NIOIMAPCore.FetchAttribute
+
+/// ## Swift usage
+///
+/// ```swift
+/// let headerAttributes: [FetchAttribute] = .header
+/// let completeAttributes: [FetchAttribute] = .complete
+/// // Inside the IMAP module, using the actual server's capabilities:
+/// let supported = headerAttributes.filtered([.objectID])
+/// ```
+///
+/// The presets describe requests; they do not fetch data themselves. Filtering must use the real server
+/// feature set. Use IMAPClient.fetch with the chosen attributes to execute a request.
+///
+/// ## Purpose
+///
+/// Provides fetch presets and removes extension attributes unsupported by a server.
+///
+/// ## Overview
+///
+/// Use header for a message-list load and complete when the user opens a full message.
+/// Both presets include the standard metadata list, and both use PEEK for body sections
+/// so reading bytes does not itself mark a message Seen. The capability filter removes
+/// `OBJECTID`, Gmail, or `PREVIEW` fields the server has not advertised while preserving order.
+///
+/// ## Protocol context
+///
+/// RFC 3501 defines `FETCH` attributes and `BODY.PEEK`. RFC 8474 adds stable object IDs;
+/// RFC 8970 adds server previews; Gmail's API guide defines its labels and numeric IDs.
+/// These presets request data rather than promise that all fields will be populated:
+/// the current Message component decoder, for example, does not retain `PREVIEW` values.
+///
+/// `BODY.PEEK` avoids implicitly setting the Seen flag; see
+/// [RFC 3501, section 6.4.5](https://www.rfc-editor.org/rfc/rfc3501.html#section-6.4.5).
+
+extension [FetchAttribute] {
+
+    /// Fetch complete, raw message data in one blob.
+
+    public static let complete: Self =
+        [
+            .bodySection(peek: true, .complete, nil)
+        ] + standard
+
+    /// Fetch all message headers and body structure map.
+
+    public static let header: Self =
+        [
+            .bodySection(peek: true, .header, nil),
+            .bodyStructure(extensions: true)
+        ] + standard
+
+    /// Requests message metadata, extension identifiers, Gmail labels, and a lazy preview.
+    ///
+    /// Call `filtered(_:)` before sending to remove unsupported extension attributes.
+    /// `PREVIEW` is requested here but is not currently retained by the message component decoder.
+
+    public static let standard: Self = [
+        .emailID,
+        .envelope,
+        .flags,
+        .gmailLabels,
+        .gmailMessageID,
+        .gmailThreadID,
+        .internalDate,
+        .preview(lazy: true),
+        .threadID,
+        .uid
+    ]
+
+    /// - Warning: This method is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+    ///
+    /// Removes `OBJECTID`, Gmail, and `PREVIEW` attributes when their capabilities are absent.
+    ///
+    /// - Parameter capabilities: The features advertised by the server.
+    /// - Returns: Supported attributes in their original order.
+    ///
+    /// See [RFC 8474](https://www.rfc-editor.org/rfc/rfc8474.html),
+    /// [RFC 8970](https://www.rfc-editor.org/rfc/rfc8970.html), and
+    /// [Gmail IMAP extensions](https://developers.google.com/workspace/gmail/imap/imap-extensions).
+
+    func filtered(_ capabilities: Set<Capability>) -> Self {
+        filter { attribute in
+            switch attribute {
+            case .emailID, .threadID: capabilities.contains(.objectID)
+            case .gmailLabels, .gmailMessageID, .gmailThreadID: capabilities.contains(.gmailExtensions)
+            case .preview: capabilities.contains(.preview)
+            default: true
+            }
+        }
+    }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Extensions-FetchAttribute
 /// }
@@ -62,88 +156,3 @@ import NIOIMAPCore
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-public typealias FetchAttribute = NIOIMAPCore.FetchAttribute
-
-/// ## Swift usage
-///
-/// ```swift
-/// let headerAttributes: [FetchAttribute] = .header
-/// let completeAttributes: [FetchAttribute] = .complete
-/// // Inside the IMAP module, using the actual server's capabilities:
-/// let supported = headerAttributes.filtered([.objectID])
-/// ```
-///
-/// The presets describe requests; they do not fetch data themselves. Filtering must use the real server
-/// feature set. Use IMAPClient.fetch with the chosen attributes to execute a request.
-///
-/// ## Purpose
-///
-/// Provides fetch presets and removes extension attributes unsupported by a server.
-///
-/// ## Overview
-///
-/// Use header for a message-list load and complete when the user opens a full message.
-/// Both presets include the standard metadata list, and both use PEEK for body sections
-/// so reading bytes does not itself mark a message Seen. The capability filter removes
-/// `OBJECTID`, Gmail, or `PREVIEW` fields the server has not advertised while preserving order.
-///
-/// ## Protocol context
-///
-/// RFC 3501 defines `FETCH` attributes and `BODY.PEEK`. RFC 8474 adds stable object IDs;
-/// RFC 8970 adds server previews; Gmail's API guide defines its labels and numeric IDs.
-/// These presets request data rather than promise that all fields will be populated:
-/// the current Message component decoder, for example, does not retain `PREVIEW` values.
-///
-/// `BODY.PEEK` avoids implicitly setting the Seen flag; see
-/// [RFC 3501, section 6.4.5](https://www.rfc-editor.org/rfc/rfc3501.html#section-6.4.5).
-extension [FetchAttribute] {
-
-    /// Fetch complete, raw message data in one blob.
-    public static let complete: Self =
-        [
-            .bodySection(peek: true, .complete, nil)
-        ] + standard
-
-    /// Fetch all message headers and body structure map.
-    public static let header: Self =
-        [
-            .bodySection(peek: true, .header, nil),
-            .bodyStructure(extensions: true)
-        ] + standard
-
-    /// Requests message metadata, extension identifiers, Gmail labels, and a lazy preview.
-    ///
-    /// Call `filtered(_:)` before sending to remove unsupported extension attributes.
-    /// `PREVIEW` is requested here but is not currently retained by the message component decoder.
-    public static let standard: Self = [
-        .emailID,
-        .envelope,
-        .flags,
-        .gmailLabels,
-        .gmailMessageID,
-        .gmailThreadID,
-        .internalDate,
-        .preview(lazy: true),
-        .threadID,
-        .uid
-    ]
-
-    /// Removes `OBJECTID`, Gmail, and `PREVIEW` attributes when their capabilities are absent.
-    ///
-    /// - Parameter capabilities: The features advertised by the server.
-    /// - Returns: Supported attributes in their original order.
-    ///
-    /// See [RFC 8474](https://www.rfc-editor.org/rfc/rfc8474.html),
-    /// [RFC 8970](https://www.rfc-editor.org/rfc/rfc8970.html), and
-    /// [Gmail IMAP extensions](https://developers.google.com/workspace/gmail/imap/imap-extensions).
-    func filtered(_ capabilities: Set<Capability>) -> Self {
-        filter { attribute in
-            switch attribute {
-            case .emailID, .threadID: capabilities.contains(.objectID)
-            case .gmailLabels, .gmailMessageID, .gmailThreadID: capabilities.contains(.gmailExtensions)
-            case .preview: capabilities.contains(.preview)
-            default: true
-            }
-        }
-    }
-}

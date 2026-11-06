@@ -34,7 +34,26 @@
 ///
 /// See [RFC 2177](https://www.rfc-editor.org/rfc/rfc2177.html) and the server responses in
 /// [RFC 3501, section 7](https://www.rfc-editor.org/rfc/rfc3501.html#section-7).
-///
+
+public enum IdleEvent: Sendable {
+
+    /// IMAP ``Server`` disconnected during idle
+
+    case bye(String?)
+
+    /// A message was expunged at this sequence number; later sequence numbers shift down by one.
+
+    case expunge(SequenceNumber)
+
+    /// Decoded attribute updates for the message at the supplied sequence number.
+
+    case fetch(SequenceNumber, [Message.Component])
+
+    /// Partial mailbox counters; absent fields were not supplied by this update.
+
+    case status(Mailbox.Status)
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Enums-IdleEvent
 /// }
@@ -91,17 +110,3 @@
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-public enum IdleEvent: Sendable {
-
-    /// IMAP ``Server`` disconnected during idle
-    case bye(String?)
-
-    /// A message was expunged at this sequence number; later sequence numbers shift down by one.
-    case expunge(SequenceNumber)
-
-    /// Decoded attribute updates for the message at the supplied sequence number.
-    case fetch(SequenceNumber, [Message.Component])
-
-    /// Partial mailbox counters; absent fields were not supplied by this update.
-    case status(Mailbox.Status)
-}

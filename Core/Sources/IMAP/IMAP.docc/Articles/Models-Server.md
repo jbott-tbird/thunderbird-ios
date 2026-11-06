@@ -4,9 +4,7 @@ Read the concrete inputs, protocol syntax, and parsed results associated with Se
 
 ## Code connection
 
-This article accompanies ``Server`` and explains the implementation in `Core/Sources/IMAP/Models/Server.swift`.
-
-For API contracts, see ``Server``. Return to <doc:IMAP> to browse the other IMAP walkthroughs.
+This walkthrough documents ``Server`` in `Core/Sources/IMAP/Models/Server.swift`. Read the declaration-attached usage, API contracts, and access notices on those symbol pages, including in Documentation Preview. Return to <doc:IMAP> for the source-folder index and access inventories.
 
 ## Walkthrough
 

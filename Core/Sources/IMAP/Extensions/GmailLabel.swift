@@ -11,6 +11,50 @@ import NIOCore
 ///
 /// See [Gmail IMAP extensions](https://developers.google.com/workspace/gmail/imap/imap-extensions).
 ///
+
+public typealias GmailLabel = NIOIMAPCore.GmailLabel
+
+/// ## Swift usage
+///
+/// ```swift
+/// let label = GmailLabel(ByteBuffer(string: "Work Projects"))
+/// let displayName = label.description
+/// ```
+///
+/// This locally constructs and formats a label. It does not add the label to a message; Gmail label
+/// updates require the corresponding supported STORE operation.
+///
+/// ## Purpose
+///
+/// Adds a display representation and sample label values to Gmail labels.
+///
+/// ## Overview
+///
+/// Use the display string when showing labels fetched from a Gmail-backed account.
+/// The NIOIMAP display conversion tries modified UTF-7, then falls back to lossy UTF-8.
+/// The sample labels
+/// are fixtures for tests, not a list downloaded from a user's server.
+///
+/// Gmail's `X-GM-EXT-1` guide defines `X-GM-LABELS` for retrieving and modifying labels.
+/// This is a vendor extension rather than a baseline IMAP RFC flag list. Labels can
+/// organize one message in several views, while system flags describe message state.
+
+extension GmailLabel: @retroactive CustomStringConvertible {
+
+    // MARK: CustomStringConvertible
+    /// A readable representation for display and logging.
+
+    public var description: String { makeDisplayString() }
+
+    // MARK: Sample data for tests
+    /// Sample starred and important labels used by tests.
+
+    public static let testLabels = [
+        GmailLabel(ByteBuffer(string: "\\starred")),
+        GmailLabel(ByteBuffer(string: "\\important"))
+    ]
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Extensions-GmailLabel
 /// }
@@ -68,42 +112,3 @@ import NIOCore
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-public typealias GmailLabel = NIOIMAPCore.GmailLabel
-
-/// ## Swift usage
-///
-/// ```swift
-/// let label = GmailLabel(ByteBuffer(string: "Work Projects"))
-/// let displayName = label.description
-/// ```
-///
-/// This locally constructs and formats a label. It does not add the label to a message; Gmail label
-/// updates require the corresponding supported STORE operation.
-///
-/// ## Purpose
-///
-/// Adds a display representation and sample label values to Gmail labels.
-///
-/// ## Overview
-///
-/// Use the display string when showing labels fetched from a Gmail-backed account.
-/// The NIOIMAP display conversion tries modified UTF-7, then falls back to lossy UTF-8.
-/// The sample labels
-/// are fixtures for tests, not a list downloaded from a user's server.
-///
-/// Gmail's `X-GM-EXT-1` guide defines `X-GM-LABELS` for retrieving and modifying labels.
-/// This is a vendor extension rather than a baseline IMAP RFC flag list. Labels can
-/// organize one message in several views, while system flags describe message state.
-extension GmailLabel: @retroactive CustomStringConvertible {
-
-    // MARK: CustomStringConvertible
-    /// A readable representation for display and logging.
-    public var description: String { makeDisplayString() }
-
-    // MARK: Sample data for tests
-    /// Sample starred and important labels used by tests.
-    public static let testLabels = [
-        GmailLabel(ByteBuffer(string: "\\starred")),
-        GmailLabel(ByteBuffer(string: "\\important"))
-    ]
-}

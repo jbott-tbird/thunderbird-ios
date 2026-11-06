@@ -4,9 +4,7 @@ Read the concrete inputs, protocol syntax, and parsed results associated with Ma
 
 ## Code connection
 
-This article accompanies ``Mailbox`` and explains the implementation in `Core/Sources/IMAP/Extensions/Mailbox.swift`.
-
-For API contracts, see ``Mailbox``. Return to <doc:IMAP> to browse the other IMAP walkthroughs.
+This walkthrough documents ``Mailbox`` in `Core/Sources/IMAP/Extensions/Mailbox.swift`. Read the declaration-attached usage, API contracts, and access notices on those symbol pages, including in Documentation Preview. Return to <doc:IMAP> for the source-folder index and access inventories.
 
 ## Walkthrough
 

@@ -4,9 +4,7 @@ Read the concrete inputs, protocol syntax, and parsed results associated with Au
 
 ## Code connection
 
-This article accompanies ``Authentication`` and explains the implementation in `Core/Sources/IMAP/Enums/Authentication.swift`.
-
-For API contracts, see ``Authentication``. Return to <doc:IMAP> to browse the other IMAP walkthroughs.
+This walkthrough documents ``Authentication`` in `Core/Sources/IMAP/Enums/Authentication.swift`. Read the declaration-attached usage, API contracts, and access notices on those symbol pages, including in Documentation Preview. Return to <doc:IMAP> for the source-folder index and access inventories.
 
 ## Walkthrough
 

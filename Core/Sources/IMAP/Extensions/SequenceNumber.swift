@@ -8,6 +8,84 @@ import NIOIMAPCore
 ///
 /// See [RFC 3501, section 2.3.1.2](https://www.rfc-editor.org/rfc/rfc3501.html#section-2.3.1.2).
 ///
+
+public typealias SequenceNumber = NIOIMAPCore.SequenceNumber
+
+/// A nonempty set of message sequence numbers or sequence-number ranges.
+
+public typealias SequenceSet = NIOIMAPCore.MessageIdentifierSetNonEmpty<SequenceNumber>
+
+/// ## Swift usage
+///
+/// ```swift
+/// let position = SequenceNumber(rawValue: 2)
+/// let label = position.description
+/// ```
+///
+/// Display the current second position. This number can refer to a different message after an expunge;
+/// it is not a persistent UID.
+///
+/// ## Purpose
+///
+/// Provides a readable representation of an IMAP sequence number.
+///
+/// ## Overview
+///
+/// Use the readable value when logging `FETCH` responses or explaining which current
+/// message position an event affects. The extension forwards NIOIMAP's debugDescription;
+/// it does not convert the number into a `UID` or keep it stable as the mailbox changes.
+///
+/// ## Protocol context
+///
+/// RFC 3501 section 2.3.1.2 defines one-based positions. `EXPUNGE` removes one position
+/// and shifts higher positions down, so a cached sequence number can identify a different
+/// message after a deletion.
+
+extension SequenceNumber: @retroactive CustomStringConvertible {
+
+    // MARK: CustomStringConvertible
+    /// A readable representation for display and logging.
+
+    public var description: String { debugDescription }
+}
+
+/// - Warning: This extension is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
+/// ## Swift usage
+///
+/// ```swift
+/// let position = SequenceNumber(rawValue: 2)
+/// let messages = SequenceSet(position)
+/// ```
+///
+/// Inside the IMAP module, create a nonempty set containing one current position. This does not select
+/// every position from 2 onward.
+///
+/// ## Purpose
+///
+/// Constructs a sequence-number set containing one message.
+///
+/// ## Overview
+///
+/// Use this initializer when a single-message operation needs the same nonempty-set
+/// interface as a multi-message `FETCH`. It creates a range whose start and end are the
+/// same position; it does not mean every message from that position onward.
+///
+/// ## Protocol context
+///
+/// RFC 3501 sequence sets can contain individual positions or ranges. This helper
+/// constructs one singleton only; the underlying NIOIMAP type supports broader sets.
+
+extension SequenceSet {
+    /// Creates a singleton sequence set.
+    ///
+    /// - Parameter sequenceNumber: The message position in the selected mailbox.
+
+    init(_ sequenceNumber: SequenceNumber) {
+        self.init(range: MessageIdentifierRange(sequenceNumber))
+    }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Extensions-SequenceNumber
 /// }
@@ -67,72 +145,3 @@ import NIOIMAPCore
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-public typealias SequenceNumber = NIOIMAPCore.SequenceNumber
-
-/// A nonempty set of message sequence numbers or sequence-number ranges.
-public typealias SequenceSet = NIOIMAPCore.MessageIdentifierSetNonEmpty<SequenceNumber>
-
-/// ## Swift usage
-///
-/// ```swift
-/// let position = SequenceNumber(rawValue: 2)
-/// let label = position.description
-/// ```
-///
-/// Display the current second position. This number can refer to a different message after an expunge;
-/// it is not a persistent UID.
-///
-/// ## Purpose
-///
-/// Provides a readable representation of an IMAP sequence number.
-///
-/// ## Overview
-///
-/// Use the readable value when logging `FETCH` responses or explaining which current
-/// message position an event affects. The extension forwards NIOIMAP's debugDescription;
-/// it does not convert the number into a `UID` or keep it stable as the mailbox changes.
-///
-/// ## Protocol context
-///
-/// RFC 3501 section 2.3.1.2 defines one-based positions. `EXPUNGE` removes one position
-/// and shifts higher positions down, so a cached sequence number can identify a different
-/// message after a deletion.
-extension SequenceNumber: @retroactive CustomStringConvertible {
-
-    // MARK: CustomStringConvertible
-    /// A readable representation for display and logging.
-    public var description: String { debugDescription }
-}
-
-/// ## Swift usage
-///
-/// ```swift
-/// let position = SequenceNumber(rawValue: 2)
-/// let messages = SequenceSet(position)
-/// ```
-///
-/// Inside the IMAP module, create a nonempty set containing one current position. This does not select
-/// every position from 2 onward.
-///
-/// ## Purpose
-///
-/// Constructs a sequence-number set containing one message.
-///
-/// ## Overview
-///
-/// Use this initializer when a single-message operation needs the same nonempty-set
-/// interface as a multi-message `FETCH`. It creates a range whose start and end are the
-/// same position; it does not mean every message from that position onward.
-///
-/// ## Protocol context
-///
-/// RFC 3501 sequence sets can contain individual positions or ranges. This helper
-/// constructs one singleton only; the underlying NIOIMAP type supports broader sets.
-extension SequenceSet {
-    /// Creates a singleton sequence set.
-    ///
-    /// - Parameter sequenceNumber: The message position in the selected mailbox.
-    init(_ sequenceNumber: SequenceNumber) {
-        self.init(range: MessageIdentifierRange(sequenceNumber))
-    }
-}

@@ -8,6 +8,84 @@ import NIOIMAPCore
 ///
 /// See [RFC 3501, section 2.3.1.1](https://www.rfc-editor.org/rfc/rfc3501.html#section-2.3.1.1).
 ///
+
+public typealias UID = NIOIMAPCore.UID
+
+/// A nonempty set of message UIDs or `UID` ranges.
+
+public typealias UIDSet = NIOIMAPCore.UIDSetNonEmpty
+
+/// ## Swift usage
+///
+/// ```swift
+/// let uid = UID(rawValue: 101)
+/// let label = uid.description
+/// ```
+///
+/// Display a mailbox-scoped identifier. Retain the associated mailbox identity and UIDVALIDITY when
+/// caching it.
+///
+/// ## Purpose
+///
+/// Provides a readable representation of an IMAP `UID`.
+///
+/// ## Overview
+///
+/// Use the readable value when logging stable message selections or matching a fetched
+/// Message.uid to a cached record. The formatting comes from NIOIMAP's debugDescription;
+/// this extension neither assigns identifiers nor translates them across mailboxes.
+///
+/// ## Protocol context
+///
+/// RFC 3501 section 2.3.1.1 makes a `UID` meaningful together with mailbox identity and
+/// `UIDVALIDITY`. It remains stable across sequence-number shifts, but copying a message
+/// to another mailbox does not carry the source mailbox's `UID` into the destination.
+
+extension UID: @retroactive CustomStringConvertible {
+
+    // MARK: CustomStringConvertible
+    /// A readable representation for display and logging.
+
+    public var description: String { debugDescription }
+}
+
+/// - Warning: This extension is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
+/// ## Swift usage
+///
+/// ```swift
+/// let uid = UID(rawValue: 101)
+/// let messages = UIDSet(uid)
+/// ```
+///
+/// Inside the IMAP module, create a singleton UID set for a request such as UID FETCH. It contains no
+/// sequence-number selection.
+///
+/// ## Purpose
+///
+/// Constructs a `UID` set containing one message.
+///
+/// ## Overview
+///
+/// Use this initializer when fetching one known `UID` through an API that accepts a
+/// nonempty set. The range contains that `UID` alone, so nonexistent messages can still
+/// produce an empty successful fetch result rather than a different message.
+///
+/// ## Protocol context
+///
+/// RFC 3501's `UID` form interprets the sequence-set syntax as UIDs. This helper only
+/// constructs the set; it does not validate whether the mailbox currently contains it.
+
+extension UIDSet {
+    /// Creates a singleton `UID` set.
+    ///
+    /// - Parameter uid: The message `UID` in the target mailbox.
+
+    init(_ uid: UID) {
+        self.init(range: MessageIdentifierRange(uid))
+    }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Extensions-UID
 /// }
@@ -64,72 +142,3 @@ import NIOIMAPCore
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-public typealias UID = NIOIMAPCore.UID
-
-/// A nonempty set of message UIDs or `UID` ranges.
-public typealias UIDSet = NIOIMAPCore.UIDSetNonEmpty
-
-/// ## Swift usage
-///
-/// ```swift
-/// let uid = UID(rawValue: 101)
-/// let label = uid.description
-/// ```
-///
-/// Display a mailbox-scoped identifier. Retain the associated mailbox identity and UIDVALIDITY when
-/// caching it.
-///
-/// ## Purpose
-///
-/// Provides a readable representation of an IMAP `UID`.
-///
-/// ## Overview
-///
-/// Use the readable value when logging stable message selections or matching a fetched
-/// Message.uid to a cached record. The formatting comes from NIOIMAP's debugDescription;
-/// this extension neither assigns identifiers nor translates them across mailboxes.
-///
-/// ## Protocol context
-///
-/// RFC 3501 section 2.3.1.1 makes a `UID` meaningful together with mailbox identity and
-/// `UIDVALIDITY`. It remains stable across sequence-number shifts, but copying a message
-/// to another mailbox does not carry the source mailbox's `UID` into the destination.
-extension UID: @retroactive CustomStringConvertible {
-
-    // MARK: CustomStringConvertible
-    /// A readable representation for display and logging.
-    public var description: String { debugDescription }
-}
-
-/// ## Swift usage
-///
-/// ```swift
-/// let uid = UID(rawValue: 101)
-/// let messages = UIDSet(uid)
-/// ```
-///
-/// Inside the IMAP module, create a singleton UID set for a request such as UID FETCH. It contains no
-/// sequence-number selection.
-///
-/// ## Purpose
-///
-/// Constructs a `UID` set containing one message.
-///
-/// ## Overview
-///
-/// Use this initializer when fetching one known `UID` through an API that accepts a
-/// nonempty set. The range contains that `UID` alone, so nonexistent messages can still
-/// produce an empty successful fetch result rather than a different message.
-///
-/// ## Protocol context
-///
-/// RFC 3501's `UID` form interprets the sequence-set syntax as UIDs. This helper only
-/// constructs the set; it does not validate whether the mailbox currently contains it.
-extension UIDSet {
-    /// Creates a singleton `UID` set.
-    ///
-    /// - Parameter uid: The message `UID` in the target mailbox.
-    init(_ uid: UID) {
-        self.init(range: MessageIdentifierRange(uid))
-    }
-}

@@ -5,6 +5,8 @@
 import NIOCore
 import OSLog
 
+/// - Warning: This class is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
 /// ## Swift usage
 ///
 /// ```swift
@@ -33,7 +35,88 @@ import OSLog
 /// entry is not necessarily one command, response, or complete literal.
 ///
 /// All bytes pass through unchanged.
+
+final class LoggingHandler: ChannelDuplexHandler, @unchecked Sendable {
+    /// The optional logging destination.
+
+    let logger: Logger?
+
+    /// Creates a byte logger.
+    ///
+    /// - Parameter logger: The log destination; `nil` disables output.
+
+    init(_ logger: Logger? = nil) {
+        self.logger = logger
+    }
+
+    // MARK: ChannelDuplexHandler
+    /// The decoded inbound value accepted by this handler.
+
+    typealias InboundIn = ByteBuffer
+
+    /// The outbound byte buffer observed by this handler.
+
+    typealias OutboundIn = ByteBuffer
+
+    /// Logs outbound bytes in DEBUG builds and forwards the write.
+    ///
+    /// - Parameters:
+    ///   - context: The context used to forward the write.
+    ///   - data: The wrapped outbound byte buffer.
+    ///   - promise: The optional promise forwarded with the write.
+
+    func write(context: ChannelHandlerContext, data: NIOAny, promise: EventLoopPromise<Void>?) {
+        #if DEBUG
+        logger?.debug("\(self.unwrapOutboundIn(data).readableBytesView)")
+        #endif
+        context.write(data, promise: promise)  // Handler only observes; pass unmodified data to next handler
+    }
+
+    /// Logs inbound bytes in DEBUG builds and forwards the read.
+    ///
+    /// - Parameters:
+    ///   - context: The context used to forward the read.
+    ///   - data: The wrapped inbound byte buffer.
+
+    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+        #if DEBUG
+        logger?.debug("\(self.unwrapInboundIn(data).readableBytesView)")
+        #endif
+        context.fireChannelRead(data)  // Pass unmodified data to next handler
+    }
+}
+
+/// ## Swift usage
 ///
+/// ```swift
+/// let bytes = ByteBuffer(string: "INBOX").readableBytesView
+/// let text = bytes.description
+/// ```
+///
+/// Decode readable bytes as diagnostic UTF-8. Invalid sequences use replacement characters; this is not
+/// IMAP or MIME parsing.
+///
+/// ## Purpose
+///
+/// Decodes readable bytes as UTF-8, replacing invalid sequences for diagnostic output.
+///
+/// ## Overview
+///
+/// Use this for diagnostic UTF-8 text in raw byte logs and header adapters. Decoding
+/// replaces invalid byte sequences instead of throwing, allowing inspection of malformed
+/// input. It does not parse response tags, IMAP strings, or literal boundaries.
+///
+/// SwiftNIO exposes readable byte views; the meaning of those bytes depends on the
+/// pipeline stage. Binary body data is therefore not guaranteed to be useful display text.
+
+extension ByteBufferView: @retroactive CustomStringConvertible {
+
+    // MARK: CustomStringConvertible
+    /// A readable representation for display and logging.
+
+    public var description: String { String(decoding: self, as: UTF8.self) }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Handlers-LoggingHandler
 /// }
@@ -81,75 +164,3 @@ import OSLog
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-final class LoggingHandler: ChannelDuplexHandler, @unchecked Sendable {
-    /// The optional logging destination.
-    let logger: Logger?
-
-    /// Creates a byte logger.
-    ///
-    /// - Parameter logger: The log destination; `nil` disables output.
-    init(_ logger: Logger? = nil) {
-        self.logger = logger
-    }
-
-    // MARK: ChannelDuplexHandler
-    /// The decoded inbound value accepted by this handler.
-    typealias InboundIn = ByteBuffer
-
-    /// The outbound byte buffer observed by this handler.
-    typealias OutboundIn = ByteBuffer
-
-    /// Logs outbound bytes in DEBUG builds and forwards the write.
-    ///
-    /// - Parameters:
-    ///   - context: The context used to forward the write.
-    ///   - data: The wrapped outbound byte buffer.
-    ///   - promise: The optional promise forwarded with the write.
-    func write(context: ChannelHandlerContext, data: NIOAny, promise: EventLoopPromise<Void>?) {
-        #if DEBUG
-        logger?.debug("\(self.unwrapOutboundIn(data).readableBytesView)")
-        #endif
-        context.write(data, promise: promise)  // Handler only observes; pass unmodified data to next handler
-    }
-
-    /// Logs inbound bytes in DEBUG builds and forwards the read.
-    ///
-    /// - Parameters:
-    ///   - context: The context used to forward the read.
-    ///   - data: The wrapped inbound byte buffer.
-    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
-        #if DEBUG
-        logger?.debug("\(self.unwrapInboundIn(data).readableBytesView)")
-        #endif
-        context.fireChannelRead(data)  // Pass unmodified data to next handler
-    }
-}
-
-/// ## Swift usage
-///
-/// ```swift
-/// let bytes = ByteBuffer(string: "INBOX").readableBytesView
-/// let text = bytes.description
-/// ```
-///
-/// Decode readable bytes as diagnostic UTF-8. Invalid sequences use replacement characters; this is not
-/// IMAP or MIME parsing.
-///
-/// ## Purpose
-///
-/// Decodes readable bytes as UTF-8, replacing invalid sequences for diagnostic output.
-///
-/// ## Overview
-///
-/// Use this for diagnostic UTF-8 text in raw byte logs and header adapters. Decoding
-/// replaces invalid byte sequences instead of throwing, allowing inspection of malformed
-/// input. It does not parse response tags, IMAP strings, or literal boundaries.
-///
-/// SwiftNIO exposes readable byte views; the meaning of those bytes depends on the
-/// pipeline stage. Binary body data is therefore not guaranteed to be useful display text.
-extension ByteBufferView: @retroactive CustomStringConvertible {
-
-    // MARK: CustomStringConvertible
-    /// A readable representation for display and logging.
-    public var description: String { String(decoding: self, as: UTF8.self) }
-}

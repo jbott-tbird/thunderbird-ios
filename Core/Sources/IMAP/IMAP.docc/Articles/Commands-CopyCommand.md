@@ -4,9 +4,7 @@ Read the concrete inputs, protocol syntax, and parsed results associated with Co
 
 ## Code connection
 
-This article accompanies ``IMAPClient`` and explains the implementation in `Core/Sources/IMAP/Commands/CopyCommand.swift`.
-
-For API contracts, see ``IMAPClient``. Return to <doc:IMAP> to browse the other IMAP walkthroughs.
+This walkthrough documents ``CopyCommand`` in `Core/Sources/IMAP/Commands/CopyCommand.swift`. Read the declaration-attached usage, API contracts, and access notices on those symbol pages, including in Documentation Preview. Return to <doc:IMAP> for the source-folder index and access inventories.
 
 ## Swift usage
 
@@ -18,11 +16,12 @@ try await select(mailbox: MailboxName("INBOX"))
 // Archive must already exist.
 let positions = MessageIdentifierRange<SequenceNumber>(2...3)
 let messages = SequenceSet(range: positions)
-let command = CopyCommand(messages, to: MailboxName("Archive"))
 
 // Representative IMAP exchange; execute chooses the actual tag.
 // C: A001 COPY 2:3 "Archive"
 // S: A001 OK COPY completed
+
+let command = CopyCommand(messages, to: MailboxName("Archive"))
 
 // Send the command and wait for completion; failures throw.
 try await execute(command: command)

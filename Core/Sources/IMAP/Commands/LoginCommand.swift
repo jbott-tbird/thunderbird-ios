@@ -5,17 +5,20 @@
 import NIOCore
 import NIOIMAP
 
+/// - Warning: This struct is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
 /// ## Swift usage
 ///
 /// ```swift
 /// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
 /// // after connecting, before authenticating; LOGIN must be permitted.
 /// // Log in with fictional credentials over the existing TLS connection.
-/// let command = LoginCommand(username: "demo", password: "fictional-password")
 ///
 /// // Representative IMAP exchange; execute chooses the actual tag.
 /// // C: A001 LOGIN "demo" "fictional-password"
 /// // S: A001 OK [CAPABILITY IMAP4rev1 IDLE] Logged in
+///
+/// let command = LoginCommand(username: "demo", password: "fictional-password")
 ///
 /// // Send the command and wait for completion; failures throw.
 /// let advertised = try await execute(command: command)
@@ -48,7 +51,39 @@ import NIOIMAP
 /// NIOIMAP may still use those codes internally to update its wire encoding options.
 ///
 /// See [RFC 3501, section 6.2.3](https://www.rfc-editor.org/rfc/rfc3501.html#section-6.2.3).
-///
+
+struct LoginCommand: IMAPCommand {
+    /// The account login name sent by `LOGIN`.
+
+    let username: String
+
+    /// The account password sent by `LOGIN` over the protected connection.
+
+    let password: String
+
+    // MARK: IMAPCommand
+    /// The value delivered when the command completes successfully.
+
+    typealias Result = [Capability]
+
+    /// The response handler that produces this command's result.
+
+    typealias Handler = CapabilityHandler
+
+    /// The readable command name used in logs and error descriptions.
+
+    var name: String { "login \"\(username)\"" }
+
+    /// Creates the wire command with the supplied client tag.
+    ///
+    /// - Parameter tag: The identifier used to associate the server completion with this command.
+    /// - Returns: The NIOIMAP command ready for encoding and transmission.
+
+    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
+        TaggedCommand(tag: tag, command: .login(username: username, password: password))
+    }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Commands-LoginCommand
 /// }
@@ -110,28 +145,3 @@ import NIOIMAP
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-struct LoginCommand: IMAPCommand {
-    /// The account login name sent by `LOGIN`.
-    let username: String
-
-    /// The account password sent by `LOGIN` over the protected connection.
-    let password: String
-
-    // MARK: IMAPCommand
-    /// The value delivered when the command completes successfully.
-    typealias Result = [Capability]
-
-    /// The response handler that produces this command's result.
-    typealias Handler = CapabilityHandler
-
-    /// The readable command name used in logs and error descriptions.
-    var name: String { "login \"\(username)\"" }
-
-    /// Creates the wire command with the supplied client tag.
-    ///
-    /// - Parameter tag: The identifier used to associate the server completion with this command.
-    /// - Returns: The NIOIMAP command ready for encoding and transmission.
-    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
-        TaggedCommand(tag: tag, command: .login(username: username, password: password))
-    }
-}

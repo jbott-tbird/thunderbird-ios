@@ -40,7 +40,101 @@ import NIOIMAPCore
 /// `PLAIN` payloads follow [RFC 4616, section
 /// 2](https://www.rfc-editor.org/rfc/rfc4616.html#section-2).
 /// `XOAUTH2` is modeled but its initial response encoder is not implemented.
+
+public enum Authentication: CustomStringConvertible, Equatable, Sendable {
+    /// The NIOIMAP SASL mechanism identifier.
+
+    public typealias Mechanism = AuthenticationMechanism
+
+    /// Username and password credentials for `PLAIN` or `LOGIN`.
+
+    case plain(_ user: String, password: String)
+
+    /// Username and OAuth access token credentials; client authentication is not yet implemented.
+
+    case xoauth2(_ user: String, token: String)
+
+    /// The SASL mechanism associated with these credentials.
+
+    public var mechanism: Mechanism {
+        switch self {
+        case .plain: .plain
+        case .xoauth2: .xOAuth2
+        }
+    }
+
+    /// The account login name without its password or token.
+
+    public var user: String {
+        switch self {
+        case .plain(let user, _), .xoauth2(let user, _): user
+        }
+    }
+
+    /// - Warning: This property is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+    ///
+    /// The raw `PLAIN` SASL response: empty authorization identity, NUL, username, NUL, password.
+    ///
+    /// NIOIMAP handles wire encoding of these bytes. Access for `XOAUTH2` terminates with
+    /// `fatalError` because that encoder is not implemented.
+    /// See [RFC 4616, section 2](https://www.rfc-editor.org/rfc/rfc4616.html#section-2).
+
+    var initialResponse: InitialResponse {
+        get throws {
+            switch self {
+            case .plain(let user, let password):
+                let data: Data = Data([0]) + Data(user.utf8) + Data([0]) + Data(password.utf8)
+                return InitialResponse(ByteBuffer(bytes: data))
+            case .xoauth2:
+                fatalError("Authentication.initialResponse not implemented for case xoauth2")
+            }
+        }
+    }
+
+    // MARK: CustomStringConvertible
+    /// A readable representation for display and logging.
+
+    public var description: String {
+        "\(mechanism) \"\(user)\""
+    }
+}
+
+/// ## Swift usage
 ///
+/// ```swift
+/// let mechanism = AuthenticationMechanism.xOAuth2
+/// let label = mechanism.description
+/// ```
+///
+/// The mechanism token can be compared with advertised authentication capabilities. Defining or
+/// displaying it does not implement XOAUTH2 authentication, which this client currently rejects.
+///
+/// ## Purpose
+///
+/// Adds the `XOAUTH2` mechanism token and a readable mechanism name.
+///
+/// ## Overview
+///
+/// Use the xOAuth2 token when matching a server's `AUTH=XOAUTH2` capability, or use description
+/// to render a mechanism name for diagnostics. Defining a token does not implement that
+/// mechanism's challenge handling, OAuth token acquisition, or initial-response encoding.
+///
+/// Google's `XOAUTH2` protocol describes a SASL payload carrying a bearer access token.
+/// It is a vendor mechanism, distinct from the password-based `PLAIN` format in RFC 4616.
+///
+/// See [Gmail XOAUTH2 protocol](https://developers.google.com/workspace/gmail/imap/xoauth2-protocol).
+
+extension AuthenticationMechanism: @retroactive CustomStringConvertible {
+    /// The Gmail `XOAUTH2` SASL mechanism token.
+
+    public static let xOAuth2: Self = Self("XOAUTH2")!
+
+    // MARK: CustomStringConvertible
+    /// A readable representation for display and logging.
+
+    public var description: String { String(self) }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Enums-Authentication
 /// }
@@ -97,84 +191,3 @@ import NIOIMAPCore
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-public enum Authentication: CustomStringConvertible, Equatable, Sendable {
-    /// The NIOIMAP SASL mechanism identifier.
-    public typealias Mechanism = AuthenticationMechanism
-
-    /// Username and password credentials for `PLAIN` or `LOGIN`.
-    case plain(_ user: String, password: String)
-
-    /// Username and OAuth access token credentials; client authentication is not yet implemented.
-    case xoauth2(_ user: String, token: String)
-
-    /// The SASL mechanism associated with these credentials.
-    public var mechanism: Mechanism {
-        switch self {
-        case .plain: .plain
-        case .xoauth2: .xOAuth2
-        }
-    }
-
-    /// The account login name without its password or token.
-    public var user: String {
-        switch self {
-        case .plain(let user, _), .xoauth2(let user, _): user
-        }
-    }
-
-    /// The raw `PLAIN` SASL response: empty authorization identity, NUL, username, NUL, password.
-    ///
-    /// NIOIMAP handles wire encoding of these bytes. Access for `XOAUTH2` terminates with
-    /// `fatalError` because that encoder is not implemented.
-    /// See [RFC 4616, section 2](https://www.rfc-editor.org/rfc/rfc4616.html#section-2).
-    var initialResponse: InitialResponse {
-        get throws {
-            switch self {
-            case .plain(let user, let password):
-                let data: Data = Data([0]) + Data(user.utf8) + Data([0]) + Data(password.utf8)
-                return InitialResponse(ByteBuffer(bytes: data))
-            case .xoauth2:
-                fatalError("Authentication.initialResponse not implemented for case xoauth2")
-            }
-        }
-    }
-
-    // MARK: CustomStringConvertible
-    /// A readable representation for display and logging.
-    public var description: String {
-        "\(mechanism) \"\(user)\""
-    }
-}
-
-/// ## Swift usage
-///
-/// ```swift
-/// let mechanism = AuthenticationMechanism.xOAuth2
-/// let label = mechanism.description
-/// ```
-///
-/// The mechanism token can be compared with advertised authentication capabilities. Defining or
-/// displaying it does not implement XOAUTH2 authentication, which this client currently rejects.
-///
-/// ## Purpose
-///
-/// Adds the `XOAUTH2` mechanism token and a readable mechanism name.
-///
-/// ## Overview
-///
-/// Use the xOAuth2 token when matching a server's `AUTH=XOAUTH2` capability, or use description
-/// to render a mechanism name for diagnostics. Defining a token does not implement that
-/// mechanism's challenge handling, OAuth token acquisition, or initial-response encoding.
-///
-/// Google's `XOAUTH2` protocol describes a SASL payload carrying a bearer access token.
-/// It is a vendor mechanism, distinct from the password-based `PLAIN` format in RFC 4616.
-///
-/// See [Gmail XOAUTH2 protocol](https://developers.google.com/workspace/gmail/imap/xoauth2-protocol).
-extension AuthenticationMechanism: @retroactive CustomStringConvertible {
-    /// The Gmail `XOAUTH2` SASL mechanism token.
-    public static let xOAuth2: Self = Self("XOAUTH2")!
-
-    // MARK: CustomStringConvertible
-    /// A readable representation for display and logging.
-    public var description: String { String(self) }
-}

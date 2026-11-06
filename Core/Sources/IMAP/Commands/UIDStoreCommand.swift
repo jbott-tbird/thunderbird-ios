@@ -5,6 +5,8 @@
 import NIOCore
 import NIOIMAP
 
+/// - Warning: This struct is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
 /// ## Swift usage
 ///
 /// ```swift
@@ -14,11 +16,12 @@ import NIOIMAP
 /// try await select(mailbox: MailboxName("INBOX"))
 /// let messages = UIDSet(UID(rawValue: 101))
 /// let update = StoreData.flags(.add(silent: true, list: [.seen]))
-/// let command = UIDStoreCommand(messages, data: update)
 ///
 /// // Representative IMAP exchange; execute chooses the actual tag.
 /// // C: A001 UID STORE 101 +FLAGS.SILENT (\Seen)
 /// // S: A001 OK STORE completed
+///
+/// let command = UIDStoreCommand(messages, data: update)
 ///
 /// // Send the command and wait for completion; failures throw.
 /// try await execute(command: command)
@@ -54,7 +57,50 @@ import NIOIMAP
 /// 6.4.8](https://www.rfc-editor.org/rfc/rfc3501.html#section-6.4.8).
 /// Gmail label operations are documented in the
 /// [Gmail IMAP extension guide](https://developers.google.com/workspace/gmail/imap/imap-extensions).
-///
+
+struct UIDStoreCommand: IMAPCommand {
+    /// The nonempty message identifier set in the selected mailbox.
+
+    let identifiers: UIDSetNonEmpty
+
+    /// The flag or label update encoded by `STORE`.
+
+    let data: StoreData
+
+    /// Creates the `UID STORE` command.
+    ///
+    /// - Parameters:
+    ///   - identifiers: A nonempty set of message identifiers in the selected mailbox.
+    ///   - data: The flag or label replacement, addition, or removal operation.
+
+    init(_ identifiers: UIDSetNonEmpty, data: StoreData) {
+        self.identifiers = identifiers
+        self.data = data
+    }
+
+    // MARK: IMAPCommand
+    /// The value delivered when the command completes successfully.
+
+    typealias Result = Void
+
+    /// The response handler that produces this command's result.
+
+    typealias Handler = VoidResultHandler
+
+    /// The readable command name used in logs and error descriptions.
+
+    var name: String { "store" }
+
+    /// Creates the wire command with the supplied client tag.
+    ///
+    /// - Parameter tag: The identifier used to associate the server completion with this command.
+    /// - Returns: The NIOIMAP command ready for encoding and transmission.
+
+    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
+        TaggedCommand(tag: tag, command: .uidStore(.set(identifiers), [], data))
+    }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Commands-UIDStoreCommand
 /// }
@@ -119,38 +165,3 @@ import NIOIMAP
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-struct UIDStoreCommand: IMAPCommand {
-    /// The nonempty message identifier set in the selected mailbox.
-    let identifiers: UIDSetNonEmpty
-
-    /// The flag or label update encoded by `STORE`.
-    let data: StoreData
-
-    /// Creates the `UID STORE` command.
-    ///
-    /// - Parameters:
-    ///   - identifiers: A nonempty set of message identifiers in the selected mailbox.
-    ///   - data: The flag or label replacement, addition, or removal operation.
-    init(_ identifiers: UIDSetNonEmpty, data: StoreData) {
-        self.identifiers = identifiers
-        self.data = data
-    }
-
-    // MARK: IMAPCommand
-    /// The value delivered when the command completes successfully.
-    typealias Result = Void
-
-    /// The response handler that produces this command's result.
-    typealias Handler = VoidResultHandler
-
-    /// The readable command name used in logs and error descriptions.
-    var name: String { "store" }
-
-    /// Creates the wire command with the supplied client tag.
-    ///
-    /// - Parameter tag: The identifier used to associate the server completion with this command.
-    /// - Returns: The NIOIMAP command ready for encoding and transmission.
-    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
-        TaggedCommand(tag: tag, command: .uidStore(.set(identifiers), [], data))
-    }
-}

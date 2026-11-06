@@ -32,7 +32,67 @@
 ///
 /// Flattens the three groups of an NIOIMAP namespace response while preserving scope.
 /// See [RFC 2342](https://www.rfc-editor.org/rfc/rfc2342.html).
-///
+
+public struct Namespace: Hashable, Sendable {
+    /// ## Swift usage
+    ///
+    /// ```swift
+    /// let scope: Namespace.Scope = .shared
+    /// let label = scope.description
+    /// let root = Namespace(scope, delimiter: "/", prefix: "Shared/")
+    /// ```
+    ///
+    /// Choose the shared group when constructing or classifying a namespace. Scope records the response
+    /// category; it does not grant permissions.
+    ///
+    /// ## Purpose
+    ///
+    /// The response group identifying whose mailboxes a namespace contains.
+    ///
+    /// ## Overview
+    ///
+    /// Use the scope to filter or label namespace roots without inferring ownership from
+    /// the prefix text. user refers to personal mailboxes, shared to shared roots, and other
+    /// to other users' mailboxes. These tags preserve the RFC 2342 response groups; they do
+    /// not themselves grant access or enumerate which users own each mailbox.
+
+    public enum Scope: String, CaseIterable, CustomStringConvertible, Sendable {
+        /// Personal mailboxes, shared mailboxes, and other users' mailboxes, respectively.
+
+        case user, shared, other
+
+        // MARK: CustomStringConvertible
+        /// A readable representation for display and logging.
+
+        public var description: String { rawValue }
+    }
+
+    /// The namespace group to which these mailboxes belong.
+
+    public let scope: Scope
+
+    /// The server hierarchy separator, or `nil` for a flat namespace.
+
+    public let delimiter: Character?
+
+    /// The prefix used when addressing mailboxes in this namespace.
+
+    public let prefix: String
+
+    /// Creates a namespace description.
+    ///
+    /// - Parameters:
+    ///   - scope: The personal, shared, or other-user group.
+    ///   - delimiter: The server hierarchy separator, or `nil` for a flat namespace; defaults to `.`.
+    ///   - prefix: The namespace prefix prepended to mailbox names; empty by default.
+
+    public init(_ scope: Scope, delimiter: Character? = .delimiter, prefix: String = "") {
+        self.scope = scope
+        self.delimiter = delimiter
+        self.prefix = prefix
+    }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Models-Namespace
 /// }
@@ -86,55 +146,3 @@
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-public struct Namespace: Hashable, Sendable {
-    /// ## Swift usage
-    ///
-    /// ```swift
-    /// let scope: Namespace.Scope = .shared
-    /// let label = scope.description
-    /// let root = Namespace(scope, delimiter: "/", prefix: "Shared/")
-    /// ```
-    ///
-    /// Choose the shared group when constructing or classifying a namespace. Scope records the response
-    /// category; it does not grant permissions.
-    ///
-    /// ## Purpose
-    ///
-    /// The response group identifying whose mailboxes a namespace contains.
-    ///
-    /// ## Overview
-    ///
-    /// Use the scope to filter or label namespace roots without inferring ownership from
-    /// the prefix text. user refers to personal mailboxes, shared to shared roots, and other
-    /// to other users' mailboxes. These tags preserve the RFC 2342 response groups; they do
-    /// not themselves grant access or enumerate which users own each mailbox.
-    public enum Scope: String, CaseIterable, CustomStringConvertible, Sendable {
-        /// Personal mailboxes, shared mailboxes, and other users' mailboxes, respectively.
-        case user, shared, other
-
-        // MARK: CustomStringConvertible
-        /// A readable representation for display and logging.
-        public var description: String { rawValue }
-    }
-
-    /// The namespace group to which these mailboxes belong.
-    public let scope: Scope
-
-    /// The server hierarchy separator, or `nil` for a flat namespace.
-    public let delimiter: Character?
-
-    /// The prefix used when addressing mailboxes in this namespace.
-    public let prefix: String
-
-    /// Creates a namespace description.
-    ///
-    /// - Parameters:
-    ///   - scope: The personal, shared, or other-user group.
-    ///   - delimiter: The server hierarchy separator, or `nil` for a flat namespace; defaults to `.`.
-    ///   - prefix: The namespace prefix prepended to mailbox names; empty by default.
-    public init(_ scope: Scope, delimiter: Character? = .delimiter, prefix: String = "") {
-        self.scope = scope
-        self.delimiter = delimiter
-        self.prefix = prefix
-    }
-}

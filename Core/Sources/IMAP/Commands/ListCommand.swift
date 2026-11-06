@@ -5,18 +5,21 @@
 import NIOCore
 import NIOIMAP
 
+/// - Warning: This struct is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
 /// ## Swift usage
 ///
 /// ```swift
 /// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
 /// // after connecting and authenticating.
 /// // List all hierarchy levels; omit return options for this basic exchange.
-/// let command = ListCommand(options: [], wildcard: "*")
 ///
 /// // Representative IMAP exchange; execute chooses the actual tag.
 /// // C: A001 LIST "" "*"
 /// // S: * LIST (\HasNoChildren) "/" "INBOX"
 /// // S: A001 OK LIST completed
+///
+/// let command = ListCommand(options: [], wildcard: "*")
 ///
 /// // Send the command and wait for completion; failures throw.
 /// let mailboxes = try await execute(command: command)
@@ -55,7 +58,246 @@ import NIOIMAP
 /// See [RFC 3501, section 6.3.8](https://www.rfc-editor.org/rfc/rfc3501.html#section-6.3.8).
 /// Return options use [RFC 5258](https://www.rfc-editor.org/rfc/rfc5258.html) and [RFC
 /// 5819](https://www.rfc-editor.org/rfc/rfc5819.html).
+
+struct ListCommand: IMAPCommand {
+    /// The return options included in the `LIST` request.
+
+    let options: [ReturnOption]
+
+    /// The `LIST` wildcard character; `*` matches all hierarchy levels.
+
+    let wildcard: Character
+
+    /// Creates the `LIST` command.
+    ///
+    /// - Parameters:
+    ///   - options: `LIST` return options; defaults to subscription information and message counts.
+    ///   - wildcard: The `LIST` pattern character, such as `*` for all hierarchy levels.
+
+    init(
+        options: [ReturnOption] = [
+            .subscribed,
+            .statusOption([
+                .messageCount,
+                .recentCount,
+                .unseenCount
+            ])
+        ],
+        wildcard: Character
+    ) {
+        self.options = options
+        self.wildcard = wildcard
+    }
+
+    // MARK: IMAPCommand
+    /// The value delivered when the command completes successfully.
+
+    typealias Result = [(MailboxInfo, MailboxStatus?)]
+
+    /// The response handler that produces this command's result.
+
+    typealias Handler = ListHandler
+
+    /// The readable command name used in logs and error descriptions.
+
+    var name: String { "list" }
+
+    /// Creates the wire command with the supplied client tag.
+    ///
+    /// - Parameter tag: The identifier used to associate the server completion with this command.
+    /// - Returns: The NIOIMAP command ready for encoding and transmission.
+
+    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
+        TaggedCommand(tag: tag, command: .list(nil, reference: .reference, .mailbox(wildcard), options))
+    }
+}
+
+/// - Warning: This class is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
 ///
+/// ## Swift usage
+///
+/// ```swift
+/// // Inside the IMAP module, with an existing connected NIO channel:
+/// let promise = channel.eventLoop.makePromise(of: ListHandler.Result.self)
+/// let handler = ListHandler(tag: "A001", promise: promise)
+/// try await channel.pipeline.addHandler(handler).get()
+/// let result = promise.futureResult
+/// ```
+///
+/// This pipeline setup requires an existing Channel named channel and an async throwing context. It
+/// installs the response collector without sending a command. Its future completes only when the
+/// handler processes a completion or error; the client executor normally manages writing, timeout, and
+///
+/// ## Purpose
+///
+/// Combines `LIST` mailbox descriptions with optional `STATUS` responses by mailbox name.
+///
+/// ## Overview
+///
+/// Use this to join mailbox hierarchy descriptions and status responses that arrive
+/// as separate untagged records. Descriptions remain in `LIST` arrival order; status is
+/// looked up by the exact MailboxName when constructing the result tuples on tagged `OK`.
+/// No matching status means nil, not zero messages.
+///
+/// ## Protocol context
+///
+/// RFC 5258 extends `LIST` attributes and RFC 5819 permits `STATUS` data alongside `LIST`.
+/// This collector does not require status to arrive immediately after its mailbox
+/// record. `NO` or `BAD` fails the promise, and other response kinds are forwarded unchanged.
+///
+/// Mutable response state is intended to be used on the channel event loop.
+
+class ListHandler: IMAPCommandHandler, @unchecked Sendable {
+
+    // MARK: IMAPCommandHandler
+    /// The decoded inbound value accepted by this handler.
+
+    typealias InboundIn = Response
+
+    /// The inbound value forwarded to the next handler.
+
+    typealias InboundOut = Response
+
+    /// The value delivered when the command completes successfully.
+
+    typealias Result = [(MailboxInfo, MailboxStatus?)]
+
+    /// The mailbox descriptions collected from `LIST` responses.
+
+    var mailboxes: [MailboxInfo] = []
+
+    /// The mailbox status fields collected from server responses.
+
+    var status: [MailboxName: MailboxStatus] = [:]
+
+    /// The latest captured tagged `CLIENTBUG` diagnostic, or `nil` when absent.
+
+    var clientBug: String? = nil
+
+    /// The event-loop promise completed with the command result or an error.
+
+    let promise: EventLoopPromise<Result>
+
+    /// The client-generated tag assigned to the pending command.
+
+    let tag: String
+
+    /// Creates a response handler for one command.
+    ///
+    /// - Parameters:
+    ///   - tag: The client tag assigned to the command.
+    ///   - promise: The event-loop promise to complete with the result or a server error.
+
+    required init(tag: String, promise: EventLoopPromise<Result>) {
+        self.promise = promise
+        self.tag = tag
+    }
+
+    /// Processes a decoded response, updates the pending result, and forwards the response.
+    ///
+    /// - Parameters:
+    ///   - context: The channel context used to forward inbound data.
+    ///   - data: A wrapped NIOIMAP response, including command completion or untagged data.
+
+    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+        let response: Response = unwrapInboundIn(data)
+        clientBug = response.clientBug
+        switch response {
+        case .tagged(let taggedResponse):
+            switch taggedResponse.state {
+            case .bad(let text), .no(let text):
+                promise.fail(IMAPError.commandFailed(text.text))
+            case .ok:
+                promise.succeed(mailboxes.map { ($0, status[$0.path.name]) })
+            }
+        case .untagged(let payload):
+            switch payload {
+            case .mailboxData(.list(let mailbox)):
+                mailboxes.append(mailbox)
+            case .mailboxData(.status(let name, let status)):
+                self.status[name] = status
+            default:
+                break
+            }
+        default:
+            break
+        }
+        context.fireChannelRead(data)
+    }
+}
+
+/// - Warning: This extension is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
+/// ## Swift usage
+///
+/// ```swift
+/// let reference: MailboxName = .reference
+/// let command = ListCommand(wildcard: "*")
+/// ```
+///
+/// Inside the IMAP module, the empty reference is used by ListCommand to evaluate its wildcard from the
+/// server default root. Constructing it does not enumerate mailboxes.
+///
+/// ## Purpose
+///
+/// Provides an empty reference name for root-relative `LIST` patterns.
+///
+/// ## Overview
+///
+/// `LIST` combines a reference name with a mailbox pattern. Use the empty reference
+/// when the pattern itself should start from the server's default namespace rather
+/// than a previously selected folder's path. This value contains an empty byte buffer;
+/// it is not a request for the INBOX mailbox.
+///
+/// ## Protocol context
+///
+/// RFC 3501 section 6.3.8 defines reference-name and pattern interpretation for `LIST`.
+
+extension MailboxName {
+    /// The empty mailbox reference used for root-relative `LIST` patterns.
+
+    static var reference: Self { Self(ByteBuffer(string: "")) }
+}
+
+/// - Warning: This extension is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
+/// ## Swift usage
+///
+/// ```swift
+/// let pattern = MailboxPatterns.mailbox("%")
+/// ```
+///
+/// Inside the IMAP module, construct a single-level LIST wildcard pattern. The helper accepts one
+/// character, not an arbitrary multi-character mailbox-name pattern.
+///
+/// ## Purpose
+///
+/// Builds a `LIST` mailbox pattern from a wildcard character.
+///
+/// ## Overview
+///
+/// Use this with the empty reference name to enumerate mailbox names at one or all
+/// hierarchy levels. It encodes exactly the supplied character, not an arbitrary
+/// multi-character folder pattern, and does not validate that the character is a wildcard.
+///
+/// ## Protocol context
+///
+/// RFC 3501 assigns * to matching across delimiters and % to matching within a level;
+/// the actual delimiter is supplied by the server, not fixed by this helper.
+
+extension MailboxPatterns {
+    /// Creates a mailbox pattern containing one wildcard.
+    ///
+    /// - Parameter wildcard: `*` matches all levels; `%` matches within a hierarchy level.
+    /// - Returns: The NIOIMAP mailbox pattern.
+    ///
+    /// See [RFC 3501, section 6.3.8](https://www.rfc-editor.org/rfc/rfc3501.html#section-6.3.8).
+
+    static func mailbox(_ wildcard: Character = .wildcard) -> Self {
+        .mailbox(ByteBuffer(string: "\(wildcard)"))
+    }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Commands-ListCommand
 /// }
@@ -121,214 +363,3 @@ import NIOIMAP
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-struct ListCommand: IMAPCommand {
-    /// The return options included in the `LIST` request.
-    let options: [ReturnOption]
-
-    /// The `LIST` wildcard character; `*` matches all hierarchy levels.
-    let wildcard: Character
-
-    /// Creates the `LIST` command.
-    ///
-    /// - Parameters:
-    ///   - options: `LIST` return options; defaults to subscription information and message counts.
-    ///   - wildcard: The `LIST` pattern character, such as `*` for all hierarchy levels.
-    init(
-        options: [ReturnOption] = [
-            .subscribed,
-            .statusOption([
-                .messageCount,
-                .recentCount,
-                .unseenCount
-            ])
-        ],
-        wildcard: Character
-    ) {
-        self.options = options
-        self.wildcard = wildcard
-    }
-
-    // MARK: IMAPCommand
-    /// The value delivered when the command completes successfully.
-    typealias Result = [(MailboxInfo, MailboxStatus?)]
-
-    /// The response handler that produces this command's result.
-    typealias Handler = ListHandler
-
-    /// The readable command name used in logs and error descriptions.
-    var name: String { "list" }
-
-    /// Creates the wire command with the supplied client tag.
-    ///
-    /// - Parameter tag: The identifier used to associate the server completion with this command.
-    /// - Returns: The NIOIMAP command ready for encoding and transmission.
-    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
-        TaggedCommand(tag: tag, command: .list(nil, reference: .reference, .mailbox(wildcard), options))
-    }
-}
-
-/// ## Swift usage
-///
-/// ```swift
-/// // Inside the IMAP module, with an existing connected NIO channel:
-/// let promise = channel.eventLoop.makePromise(of: ListHandler.Result.self)
-/// let handler = ListHandler(tag: "A001", promise: promise)
-/// try await channel.pipeline.addHandler(handler).get()
-/// let result = promise.futureResult
-/// ```
-///
-/// This pipeline setup requires an existing Channel named channel and an async throwing context. It
-/// installs the response collector without sending a command. Its future completes only when the
-/// handler processes a completion or error; the client executor normally manages writing, timeout, and
-/// removal.
-///
-/// ## Purpose
-///
-/// Combines `LIST` mailbox descriptions with optional `STATUS` responses by mailbox name.
-///
-/// ## Overview
-///
-/// Use this to join mailbox hierarchy descriptions and status responses that arrive
-/// as separate untagged records. Descriptions remain in `LIST` arrival order; status is
-/// looked up by the exact MailboxName when constructing the result tuples on tagged `OK`.
-/// No matching status means nil, not zero messages.
-///
-/// ## Protocol context
-///
-/// RFC 5258 extends `LIST` attributes and RFC 5819 permits `STATUS` data alongside `LIST`.
-/// This collector does not require status to arrive immediately after its mailbox
-/// record. `NO` or `BAD` fails the promise, and other response kinds are forwarded unchanged.
-///
-/// Mutable response state is intended to be used on the channel event loop.
-class ListHandler: IMAPCommandHandler, @unchecked Sendable {
-
-    // MARK: IMAPCommandHandler
-    /// The decoded inbound value accepted by this handler.
-    typealias InboundIn = Response
-
-    /// The inbound value forwarded to the next handler.
-    typealias InboundOut = Response
-
-    /// The value delivered when the command completes successfully.
-    typealias Result = [(MailboxInfo, MailboxStatus?)]
-
-    /// The mailbox descriptions collected from `LIST` responses.
-    var mailboxes: [MailboxInfo] = []
-
-    /// The mailbox status fields collected from server responses.
-    var status: [MailboxName: MailboxStatus] = [:]
-
-    /// The latest captured tagged `CLIENTBUG` diagnostic, or `nil` when absent.
-    var clientBug: String? = nil
-
-    /// The event-loop promise completed with the command result or an error.
-    let promise: EventLoopPromise<Result>
-
-    /// The client-generated tag assigned to the pending command.
-    let tag: String
-
-    /// Creates a response handler for one command.
-    ///
-    /// - Parameters:
-    ///   - tag: The client tag assigned to the command.
-    ///   - promise: The event-loop promise to complete with the result or a server error.
-    required init(tag: String, promise: EventLoopPromise<Result>) {
-        self.promise = promise
-        self.tag = tag
-    }
-
-    /// Processes a decoded response, updates the pending result, and forwards the response.
-    ///
-    /// - Parameters:
-    ///   - context: The channel context used to forward inbound data.
-    ///   - data: A wrapped NIOIMAP response, including command completion or untagged data.
-    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
-        let response: Response = unwrapInboundIn(data)
-        clientBug = response.clientBug
-        switch response {
-        case .tagged(let taggedResponse):
-            switch taggedResponse.state {
-            case .bad(let text), .no(let text):
-                promise.fail(IMAPError.commandFailed(text.text))
-            case .ok:
-                promise.succeed(mailboxes.map { ($0, status[$0.path.name]) })
-            }
-        case .untagged(let payload):
-            switch payload {
-            case .mailboxData(.list(let mailbox)):
-                mailboxes.append(mailbox)
-            case .mailboxData(.status(let name, let status)):
-                self.status[name] = status
-            default:
-                break
-            }
-        default:
-            break
-        }
-        context.fireChannelRead(data)
-    }
-}
-
-/// ## Swift usage
-///
-/// ```swift
-/// let reference: MailboxName = .reference
-/// let command = ListCommand(wildcard: "*")
-/// ```
-///
-/// Inside the IMAP module, the empty reference is used by ListCommand to evaluate its wildcard from the
-/// server default root. Constructing it does not enumerate mailboxes.
-///
-/// ## Purpose
-///
-/// Provides an empty reference name for root-relative `LIST` patterns.
-///
-/// ## Overview
-///
-/// `LIST` combines a reference name with a mailbox pattern. Use the empty reference
-/// when the pattern itself should start from the server's default namespace rather
-/// than a previously selected folder's path. This value contains an empty byte buffer;
-/// it is not a request for the INBOX mailbox.
-///
-/// ## Protocol context
-///
-/// RFC 3501 section 6.3.8 defines reference-name and pattern interpretation for `LIST`.
-extension MailboxName {
-    /// The empty mailbox reference used for root-relative `LIST` patterns.
-    static var reference: Self { Self(ByteBuffer(string: "")) }
-}
-
-/// ## Swift usage
-///
-/// ```swift
-/// let pattern = MailboxPatterns.mailbox("%")
-/// ```
-///
-/// Inside the IMAP module, construct a single-level LIST wildcard pattern. The helper accepts one
-/// character, not an arbitrary multi-character mailbox-name pattern.
-///
-/// ## Purpose
-///
-/// Builds a `LIST` mailbox pattern from a wildcard character.
-///
-/// ## Overview
-///
-/// Use this with the empty reference name to enumerate mailbox names at one or all
-/// hierarchy levels. It encodes exactly the supplied character, not an arbitrary
-/// multi-character folder pattern, and does not validate that the character is a wildcard.
-///
-/// ## Protocol context
-///
-/// RFC 3501 assigns * to matching across delimiters and % to matching within a level;
-/// the actual delimiter is supplied by the server, not fixed by this helper.
-extension MailboxPatterns {
-    /// Creates a mailbox pattern containing one wildcard.
-    ///
-    /// - Parameter wildcard: `*` matches all levels; `%` matches within a hierarchy level.
-    /// - Returns: The NIOIMAP mailbox pattern.
-    ///
-    /// See [RFC 3501, section 6.3.8](https://www.rfc-editor.org/rfc/rfc3501.html#section-6.3.8).
-    static func mailbox(_ wildcard: Character = .wildcard) -> Self {
-        .mailbox(ByteBuffer(string: "\(wildcard)"))
-    }
-}

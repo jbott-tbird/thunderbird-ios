@@ -5,6 +5,8 @@
 import NIOCore
 import NIOIMAP
 
+/// - Warning: This struct is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
 /// ## Swift usage
 ///
 /// ```swift
@@ -12,11 +14,12 @@ import NIOIMAP
 /// // after connecting and authenticating to a server supporting UNSELECT.
 /// // Leave a selected mailbox without expunging deleted messages.
 /// try await select(mailbox: MailboxName("INBOX"))
-/// let command = VoidCommand(.unselect)
 ///
 /// // Representative IMAP exchange; execute chooses the actual tag.
 /// // C: A001 UNSELECT
 /// // S: A001 OK UNSELECT completed
+///
+/// let command = VoidCommand(.unselect)
 ///
 /// // Send the command and wait for completion; failures throw.
 /// try await execute(command: command)
@@ -45,7 +48,115 @@ import NIOIMAP
 /// shared handler does not support every valid response of these operations; for example,
 /// `EXPUNGE` message notifications are currently treated as unexpected. Result is Void,
 /// not a list of deleted messages or a connection-shutdown acknowledgement.
+
+struct VoidCommand: IMAPCommand {
+    /// The underlying NIOIMAP command to transmit.
+
+    let command: Command
+
+    /// Creates the VOID command.
+    ///
+    /// - Parameter command: The NIOIMAP command to wrap.
+
+    init(_ command: Command) {
+        self.command = command
+    }
+
+    // MARK: IMAPCommand
+    /// The value delivered when the command completes successfully.
+
+    typealias Result = Void
+
+    /// The response handler that produces this command's result.
+
+    typealias Handler = VoidResultHandler
+
+    /// The readable command name used in logs and error descriptions.
+
+    var name: String { command.debugDescription.lowercased() }
+
+    /// Creates the wire command with the supplied client tag.
+    ///
+    /// - Parameter tag: The identifier used to associate the server completion with this command.
+    /// - Returns: The NIOIMAP command ready for encoding and transmission.
+
+    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
+        TaggedCommand(tag: tag, command: command)
+    }
+}
+
+/// - Warning: This class is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
 ///
+/// ## Swift usage
+///
+/// ```swift
+/// // Inside the IMAP module, with an existing connected NIO channel:
+/// let promise = channel.eventLoop.makePromise(of: VoidResultHandler.Result.self)
+/// let handler = VoidResultHandler(tag: "A001", promise: promise)
+/// try await channel.pipeline.addHandler(handler).get()
+/// let result = promise.futureResult
+/// ```
+///
+/// This pipeline setup requires an existing Channel named channel and an async throwing context. It
+/// installs the response collector without sending a command. Its future completes only when the
+/// handler processes a completion or error; the client executor normally manages writing, timeout, and
+///
+/// ## Purpose
+///
+/// Uses the shared command handler implementation to resolve commands with no payload.
+///
+/// ## Overview
+///
+/// Use this as the Handler for commands whose typed result is Void. This class stores
+/// the promise and tag; the constrained IMAPCommandHandler extension implements parsing.
+/// Tagged `OK` or an accepted untagged conditional status resolves success, while tagged
+/// `NO`/`BAD` and unexpected payloads fail it. The handler removes itself after that response.
+///
+/// This is an implementation shortcut rather than the full RFC 3501 command lifecycle:
+/// a `BYE` conditional response can resolve before tagged completion, and unsolicited
+/// `FETCH`/`EXPUNGE` data can cause failure even if the server performed the operation.
+///
+/// Mutable response state is intended to be used on the channel event loop.
+
+class VoidResultHandler: IMAPCommandHandler, @unchecked Sendable {
+
+    // MARK: IMAPCommandHandler
+    /// The decoded inbound value accepted by this handler.
+
+    typealias InboundIn = Response
+
+    /// The inbound value forwarded to the next handler.
+
+    typealias InboundOut = Response
+
+    /// The value delivered when the command completes successfully.
+
+    typealias Result = Void
+
+    /// The latest captured tagged `CLIENTBUG` diagnostic, or `nil` when absent.
+
+    var clientBug: String? = nil
+
+    /// The event-loop promise completed with the command result or an error.
+
+    let promise: EventLoopPromise<Result>
+
+    /// The client-generated tag assigned to the pending command.
+
+    let tag: String
+
+    /// Creates a response handler for one command.
+    ///
+    /// - Parameters:
+    ///   - tag: The client tag assigned to the command.
+    ///   - promise: The event-loop promise to complete with the result or a server error.
+
+    required init(tag: String, promise: EventLoopPromise<Result>) {
+        self.promise = promise
+        self.tag = tag
+    }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Commands-VoidCommand
 /// }
@@ -123,95 +234,3 @@ import NIOIMAP
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-struct VoidCommand: IMAPCommand {
-    /// The underlying NIOIMAP command to transmit.
-    let command: Command
-
-    /// Creates the VOID command.
-    ///
-    /// - Parameter command: The NIOIMAP command to wrap.
-    init(_ command: Command) {
-        self.command = command
-    }
-
-    // MARK: IMAPCommand
-    /// The value delivered when the command completes successfully.
-    typealias Result = Void
-
-    /// The response handler that produces this command's result.
-    typealias Handler = VoidResultHandler
-
-    /// The readable command name used in logs and error descriptions.
-    var name: String { command.debugDescription.lowercased() }
-
-    /// Creates the wire command with the supplied client tag.
-    ///
-    /// - Parameter tag: The identifier used to associate the server completion with this command.
-    /// - Returns: The NIOIMAP command ready for encoding and transmission.
-    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
-        TaggedCommand(tag: tag, command: command)
-    }
-}
-
-/// ## Swift usage
-///
-/// ```swift
-/// // Inside the IMAP module, with an existing connected NIO channel:
-/// let promise = channel.eventLoop.makePromise(of: VoidResultHandler.Result.self)
-/// let handler = VoidResultHandler(tag: "A001", promise: promise)
-/// try await channel.pipeline.addHandler(handler).get()
-/// let result = promise.futureResult
-/// ```
-///
-/// This pipeline setup requires an existing Channel named channel and an async throwing context. It
-/// installs the response collector without sending a command. Its future completes only when the
-/// handler processes a completion or error; the client executor normally manages writing, timeout, and
-/// removal.
-///
-/// ## Purpose
-///
-/// Uses the shared command handler implementation to resolve commands with no payload.
-///
-/// ## Overview
-///
-/// Use this as the Handler for commands whose typed result is Void. This class stores
-/// the promise and tag; the constrained IMAPCommandHandler extension implements parsing.
-/// Tagged `OK` or an accepted untagged conditional status resolves success, while tagged
-/// `NO`/`BAD` and unexpected payloads fail it. The handler removes itself after that response.
-///
-/// This is an implementation shortcut rather than the full RFC 3501 command lifecycle:
-/// a `BYE` conditional response can resolve before tagged completion, and unsolicited
-/// `FETCH`/`EXPUNGE` data can cause failure even if the server performed the operation.
-///
-/// Mutable response state is intended to be used on the channel event loop.
-class VoidResultHandler: IMAPCommandHandler, @unchecked Sendable {
-
-    // MARK: IMAPCommandHandler
-    /// The decoded inbound value accepted by this handler.
-    typealias InboundIn = Response
-
-    /// The inbound value forwarded to the next handler.
-    typealias InboundOut = Response
-
-    /// The value delivered when the command completes successfully.
-    typealias Result = Void
-
-    /// The latest captured tagged `CLIENTBUG` diagnostic, or `nil` when absent.
-    var clientBug: String? = nil
-
-    /// The event-loop promise completed with the command result or an error.
-    let promise: EventLoopPromise<Result>
-
-    /// The client-generated tag assigned to the pending command.
-    let tag: String
-
-    /// Creates a response handler for one command.
-    ///
-    /// - Parameters:
-    ///   - tag: The client tag assigned to the command.
-    ///   - promise: The event-loop promise to complete with the result or a server error.
-    required init(tag: String, promise: EventLoopPromise<Result>) {
-        self.promise = promise
-        self.tag = tag
-    }
-}

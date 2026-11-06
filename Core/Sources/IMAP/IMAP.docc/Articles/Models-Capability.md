@@ -4,9 +4,7 @@ Read the concrete inputs, protocol syntax, and parsed results associated with Ca
 
 ## Code connection
 
-This article accompanies ``Capability`` and explains the implementation in `Core/Sources/IMAP/Models/Capability.swift`.
-
-For API contracts, see ``Capability``. Return to <doc:IMAP> to browse the other IMAP walkthroughs.
+This walkthrough documents ``Capability`` in `Core/Sources/IMAP/Models/Capability.swift`. Read the declaration-attached usage, API contracts, and access notices on those symbol pages, including in Documentation Preview. Return to <doc:IMAP> for the source-folder index and access inventories.
 
 ## Walkthrough
 

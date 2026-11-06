@@ -5,6 +5,8 @@
 import NIOCore
 import NIOIMAP
 
+/// - Warning: This struct is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
 /// ## Swift usage
 ///
 /// ```swift
@@ -15,11 +17,12 @@ import NIOIMAP
 /// // Archive must already exist.
 /// let identifiers = MessageIdentifierRange<UID>(101...102)
 /// let messages = UIDSet(range: identifiers)
-/// let command = UIDCopyCommand(messages, to: MailboxName("Archive"))
 ///
 /// // Representative IMAP exchange; execute chooses the actual tag.
 /// // C: A001 UID COPY 101:102 "Archive"
 /// // S: A001 OK COPY completed
+///
+/// let command = UIDCopyCommand(messages, to: MailboxName("Archive"))
 ///
 /// // Send the command and wait for completion; failures throw.
 /// try await execute(command: command)
@@ -53,7 +56,50 @@ import NIOIMAP
 /// `UID` commands use mailbox-scoped identifiers; see [RFC 3501, section
 /// 6.4.8](https://www.rfc-editor.org/rfc/rfc3501.html#section-6.4.8).
 /// `COPYUID` mappings are defined by [RFC 4315](https://www.rfc-editor.org/rfc/rfc4315.html).
-///
+
+struct UIDCopyCommand: IMAPCommand {
+    /// The nonempty message identifier set in the selected mailbox.
+
+    let identifiers: UIDSetNonEmpty
+
+    /// The mailbox name sent as a command argument.
+
+    let mailboxName: MailboxName
+
+    /// Creates the `UID COPY` command.
+    ///
+    /// - Parameters:
+    ///   - identifiers: A nonempty set of message identifiers in the selected mailbox.
+    ///   - mailboxName: The mailbox name sent to the server.
+
+    init(_ identifiers: UIDSetNonEmpty, to mailboxName: MailboxName) {
+        self.identifiers = identifiers
+        self.mailboxName = mailboxName
+    }
+
+    // MARK: IMAPCommand
+    /// The value delivered when the command completes successfully.
+
+    typealias Result = Void
+
+    /// The response handler that produces this command's result.
+
+    typealias Handler = VoidResultHandler
+
+    /// The readable command name used in logs and error descriptions.
+
+    var name: String { "copy" }
+
+    /// Creates the wire command with the supplied client tag.
+    ///
+    /// - Parameter tag: The identifier used to associate the server completion with this command.
+    /// - Returns: The NIOIMAP command ready for encoding and transmission.
+
+    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
+        TaggedCommand(tag: tag, command: .uidCopy(.set(identifiers), mailboxName))
+    }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Commands-UIDCopyCommand
 /// }
@@ -118,38 +164,3 @@ import NIOIMAP
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-struct UIDCopyCommand: IMAPCommand {
-    /// The nonempty message identifier set in the selected mailbox.
-    let identifiers: UIDSetNonEmpty
-
-    /// The mailbox name sent as a command argument.
-    let mailboxName: MailboxName
-
-    /// Creates the `UID COPY` command.
-    ///
-    /// - Parameters:
-    ///   - identifiers: A nonempty set of message identifiers in the selected mailbox.
-    ///   - mailboxName: The mailbox name sent to the server.
-    init(_ identifiers: UIDSetNonEmpty, to mailboxName: MailboxName) {
-        self.identifiers = identifiers
-        self.mailboxName = mailboxName
-    }
-
-    // MARK: IMAPCommand
-    /// The value delivered when the command completes successfully.
-    typealias Result = Void
-
-    /// The response handler that produces this command's result.
-    typealias Handler = VoidResultHandler
-
-    /// The readable command name used in logs and error descriptions.
-    var name: String { "copy" }
-
-    /// Creates the wire command with the supplied client tag.
-    ///
-    /// - Parameter tag: The identifier used to associate the server completion with this command.
-    /// - Returns: The NIOIMAP command ready for encoding and transmission.
-    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
-        TaggedCommand(tag: tag, command: .uidCopy(.set(identifiers), mailboxName))
-    }
-}

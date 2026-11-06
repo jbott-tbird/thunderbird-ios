@@ -5,6 +5,8 @@
 import NIOCore
 import NIOIMAP
 
+/// - Warning: This struct is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
 /// ## Swift usage
 ///
 /// ```swift
@@ -12,11 +14,12 @@ import NIOIMAP
 /// // after connecting, before authenticating; the server must support AUTH=PLAIN.
 /// // Authenticate with fictional credentials over the existing TLS connection.
 /// try isSupported(.saslIR)
-/// let command = AuthenticateCommand(.plain("demo", password: "fictional-password"))
 ///
 /// // Representative IMAP exchange; execute chooses the actual tag.
 /// // C: A001 AUTHENTICATE PLAIN AGRlbW8AZmljdGlvbmFsLXBhc3N3b3Jk
 /// // S: A001 OK [CAPABILITY IMAP4rev1 IDLE] Authenticated
+///
+/// let command = AuthenticateCommand(.plain("demo", password: "fictional-password"))
 ///
 /// // Send the command and wait for completion; failures throw.
 /// let advertised = try await execute(command: command)
@@ -52,7 +55,50 @@ import NIOIMAP
 ///
 /// See [RFC 3501, section 6.2.2](https://www.rfc-editor.org/rfc/rfc3501.html#section-6.2.2).
 /// Initial responses use [RFC 4959](https://www.rfc-editor.org/rfc/rfc4959.html).
-///
+
+struct AuthenticateCommand: IMAPCommand {
+    /// The credentials and mechanism used for authentication.
+
+    let authentication: Authentication
+
+    /// Creates the `AUTHENTICATE` command.
+    ///
+    /// - Parameter authentication: Credentials and the SASL mechanism to encode.
+
+    init(_ authentication: Authentication) {
+        self.authentication = authentication
+    }
+
+    // MARK: IMAPCommand
+    /// The value delivered when the command completes successfully.
+
+    typealias Result = [Capability]
+
+    /// The response handler that produces this command's result.
+
+    typealias Handler = CapabilityHandler
+
+    /// The readable command name used in logs and error descriptions.
+
+    var name: String { "authenticate \"\(authentication.user)\"" }
+
+    /// Creates the wire command with the supplied client tag.
+    ///
+    /// - Parameter tag: The identifier used to associate the server completion with this command.
+    /// - Returns: The NIOIMAP command ready for encoding and transmission.
+
+    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
+        TaggedCommand(
+            tag: tag,
+            command:
+                .authenticate(
+                    mechanism: authentication.mechanism,
+                    initialResponse: try? authentication.initialResponse
+                )
+        )
+    }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Commands-AuthenticateCommand
 /// }
@@ -117,39 +163,3 @@ import NIOIMAP
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-struct AuthenticateCommand: IMAPCommand {
-    /// The credentials and mechanism used for authentication.
-    let authentication: Authentication
-
-    /// Creates the `AUTHENTICATE` command.
-    ///
-    /// - Parameter authentication: Credentials and the SASL mechanism to encode.
-    init(_ authentication: Authentication) {
-        self.authentication = authentication
-    }
-
-    // MARK: IMAPCommand
-    /// The value delivered when the command completes successfully.
-    typealias Result = [Capability]
-
-    /// The response handler that produces this command's result.
-    typealias Handler = CapabilityHandler
-
-    /// The readable command name used in logs and error descriptions.
-    var name: String { "authenticate \"\(authentication.user)\"" }
-
-    /// Creates the wire command with the supplied client tag.
-    ///
-    /// - Parameter tag: The identifier used to associate the server completion with this command.
-    /// - Returns: The NIOIMAP command ready for encoding and transmission.
-    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
-        TaggedCommand(
-            tag: tag,
-            command:
-                .authenticate(
-                    mechanism: authentication.mechanism,
-                    initialResponse: try? authentication.initialResponse
-                )
-        )
-    }
-}

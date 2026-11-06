@@ -1,0 +1,20 @@
+// The driver writes a run-specific copy with the selected access value.
+// -xcconfig overrides command-line settings; select the profile in that copy.
+IMAP_DOCUMENTATION_ACCESS_LEVEL = internal
+// Core-owned modules get contributor documentation. Dependency modules retain
+// public extraction to avoid compiling/documenting their private implementation.
+CORE_DOCUMENTATION_ACCESS_Account = $(IMAP_DOCUMENTATION_ACCESS_LEVEL)
+CORE_DOCUMENTATION_ACCESS_Autoconfiguration = $(IMAP_DOCUMENTATION_ACCESS_LEVEL)
+CORE_DOCUMENTATION_ACCESS_AutoconfigurationCLI = $(IMAP_DOCUMENTATION_ACCESS_LEVEL)
+CORE_DOCUMENTATION_ACCESS_Core = $(IMAP_DOCUMENTATION_ACCESS_LEVEL)
+CORE_DOCUMENTATION_ACCESS_EmailAddress = $(IMAP_DOCUMENTATION_ACCESS_LEVEL)
+CORE_DOCUMENTATION_ACCESS_IMAP = $(IMAP_DOCUMENTATION_ACCESS_LEVEL)
+CORE_DOCUMENTATION_ACCESS_JMAP = $(IMAP_DOCUMENTATION_ACCESS_LEVEL)
+CORE_DOCUMENTATION_ACCESS_MIME = $(IMAP_DOCUMENTATION_ACCESS_LEVEL)
+CORE_DOCUMENTATION_ACCESS_SMTP = $(IMAP_DOCUMENTATION_ACCESS_LEVEL)
+DOCC_MINIMUM_ACCESS_LEVEL = $(CORE_DOCUMENTATION_ACCESS_$(PRODUCT_MODULE_NAME):default=public)
+// Compiler flags come from the owned package targets' Debug swiftSettings.
+OTHER_SWIFT_FLAGS = $(inherited)
+DOCC_EXTRACT_EXTENSION_SYMBOLS = YES
+// IMAP alone is converted with --warnings-as-errors by the documentation driver.
+OTHER_DOCC_FLAGS = $(inherited)

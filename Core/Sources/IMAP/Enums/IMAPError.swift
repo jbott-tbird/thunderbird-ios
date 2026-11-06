@@ -36,7 +36,137 @@ import NIOIMAPCore
 ///
 /// See [RFC 3501, section 7.1](https://www.rfc-editor.org/rfc/rfc3501.html#section-7.1)
 /// and [RFC 5530](https://www.rfc-editor.org/rfc/rfc5530.html).
-///
+
+public enum IMAPError: Error, CustomStringConvertible, Equatable {
+    /// A connection already exists when a new connection is requested.
+
+    case alreadyConnected
+
+    /// No explicit or configured authentication credentials are available.
+
+    case authenticationCredentialNotFound
+
+    /// Authentication response encoding failed, with explanatory text.
+
+    case authenticationEncodingFailed(_ description: String)
+
+    /// A required capability was not advertised by the server.
+
+    case capabilityNotSupported(_ description: String)
+
+    /// A command failed, with explanatory text.
+
+    case commandFailed(_ description: String)
+
+    /// The requested command is unsupported by this client or server.
+
+    case commandNotSupported(_ description: String)
+
+    /// The operation requires an active connection.
+
+    case notConnected
+
+    /// The server disconnected from the session.
+
+    case serverDisconnected
+
+    /// The operation exceeded the associated timeout in seconds.
+
+    case timedOut(seconds: Int64)
+
+    /// An error from NIO or another underlying layer.
+
+    case underlying(_ error: Error)  // Wrap NIO errors
+
+    /// The server returned a response the handler did not expect.
+
+    case unexpectedResponse(_ description: String)
+
+    /// - Warning: This initializer is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+    ///
+    /// Preserves an IMAP error or wraps an error from another layer.
+    ///
+    /// - Parameter error: The original transport, parser, or application error.
+
+    init(_ error: Error) {
+        self = error as? Self ?? .underlying(error)
+    }
+
+    /// - Warning: This method is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+    ///
+    /// Creates an error for an unadvertised feature.
+    ///
+    /// - Parameter capability: The required capability token.
+    /// - Returns: An error containing its textual representation.
+
+    static func capabilityNotSupported(_ capability: Capability) -> Self {
+        .capabilityNotSupported("\(capability)")
+    }
+
+    /// - Warning: This method is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+    ///
+    /// Creates an error identifying a failed command.
+    ///
+    /// - Parameter command: The command that failed.
+    /// - Returns: An error containing a readable command description.
+
+    static func commandFailed(_ command: any IMAPCommand) -> Self {
+        .commandFailed("\(command) failed")
+    }
+
+    /// - Warning: This method is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+    ///
+    /// Creates an error identifying an unsupported command.
+    ///
+    /// - Parameter command: The command the client cannot execute.
+    /// - Returns: An error containing the command description.
+
+    static func commandNotSupported(_ command: any IMAPCommand) -> Self {
+        .commandNotSupported(command.description)
+    }
+
+    /// - Warning: This method is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+    ///
+    /// Creates an error from server response text.
+    ///
+    /// - Parameter text: The unexpected server response.
+    /// - Returns: An error containing the human-readable server text.
+
+    static func unexpectedResponse(_ text: ResponseText) -> Self {
+        .unexpectedResponse(text.text)
+    }
+
+    // MARK: CustomStringConvertible
+    /// A readable representation for display and logging.
+
+    public var description: String {
+        switch self {
+        case .alreadyConnected: "Already connected"
+        case .authenticationCredentialNotFound: "Authentication credential not found"
+        case .authenticationEncodingFailed(let description): "Authentication failed SASL encoding: \(description)"
+        case .capabilityNotSupported(let description), .commandNotSupported(let description): "\(description.capitalized(.sentence)) not supported"
+        case .commandFailed(let description): "\(description.capitalized(.sentence))"
+        case .notConnected: "Not connected"
+        case .serverDisconnected: "Server disconnected"
+        case .timedOut(let seconds): "Timed out after \(seconds) \(seconds == 1 ? "second" : "seconds")"
+        case .underlying(let error): "Underlying error: \(error.localizedDescription)"
+        case .unexpectedResponse(let description): "Unexpected response: \(description)"
+        }
+    }
+
+    // MARK: Equatable
+    /// Compares the rendered descriptions of two errors.
+    ///
+    /// - Parameters:
+    ///   - lhs: The first error.
+    ///   - rhs: The second error.
+    /// - Returns: Whether their descriptions match, regardless of underlying error identity.
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.description == rhs.description
+    }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Enums-IMAPError
 /// }
@@ -93,104 +223,3 @@ import NIOIMAPCore
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-public enum IMAPError: Error, CustomStringConvertible, Equatable {
-    /// A connection already exists when a new connection is requested.
-    case alreadyConnected
-
-    /// No explicit or configured authentication credentials are available.
-    case authenticationCredentialNotFound
-
-    /// Authentication response encoding failed, with explanatory text.
-    case authenticationEncodingFailed(_ description: String)
-
-    /// A required capability was not advertised by the server.
-    case capabilityNotSupported(_ description: String)
-
-    /// A command failed, with explanatory text.
-    case commandFailed(_ description: String)
-
-    /// The requested command is unsupported by this client or server.
-    case commandNotSupported(_ description: String)
-
-    /// The operation requires an active connection.
-    case notConnected
-
-    /// The server disconnected from the session.
-    case serverDisconnected
-
-    /// The operation exceeded the associated timeout in seconds.
-    case timedOut(seconds: Int64)
-
-    /// An error from NIO or another underlying layer.
-    case underlying(_ error: Error)  // Wrap NIO errors
-
-    /// The server returned a response the handler did not expect.
-    case unexpectedResponse(_ description: String)
-
-    /// Preserves an IMAP error or wraps an error from another layer.
-    ///
-    /// - Parameter error: The original transport, parser, or application error.
-    init(_ error: Error) {
-        self = error as? Self ?? .underlying(error)
-    }
-
-    /// Creates an error for an unadvertised feature.
-    ///
-    /// - Parameter capability: The required capability token.
-    /// - Returns: An error containing its textual representation.
-    static func capabilityNotSupported(_ capability: Capability) -> Self {
-        .capabilityNotSupported("\(capability)")
-    }
-
-    /// Creates an error identifying a failed command.
-    ///
-    /// - Parameter command: The command that failed.
-    /// - Returns: An error containing a readable command description.
-    static func commandFailed(_ command: any IMAPCommand) -> Self {
-        .commandFailed("\(command) failed")
-    }
-
-    /// Creates an error identifying an unsupported command.
-    ///
-    /// - Parameter command: The command the client cannot execute.
-    /// - Returns: An error containing the command description.
-    static func commandNotSupported(_ command: any IMAPCommand) -> Self {
-        .commandNotSupported(command.description)
-    }
-
-    /// Creates an error from server response text.
-    ///
-    /// - Parameter text: The unexpected server response.
-    /// - Returns: An error containing the human-readable server text.
-    static func unexpectedResponse(_ text: ResponseText) -> Self {
-        .unexpectedResponse(text.text)
-    }
-
-    // MARK: CustomStringConvertible
-    /// A readable representation for display and logging.
-    public var description: String {
-        switch self {
-        case .alreadyConnected: "Already connected"
-        case .authenticationCredentialNotFound: "Authentication credential not found"
-        case .authenticationEncodingFailed(let description): "Authentication failed SASL encoding: \(description)"
-        case .capabilityNotSupported(let description), .commandNotSupported(let description): "\(description.capitalized(.sentence)) not supported"
-        case .commandFailed(let description): "\(description.capitalized(.sentence))"
-        case .notConnected: "Not connected"
-        case .serverDisconnected: "Server disconnected"
-        case .timedOut(let seconds): "Timed out after \(seconds) \(seconds == 1 ? "second" : "seconds")"
-        case .underlying(let error): "Underlying error: \(error.localizedDescription)"
-        case .unexpectedResponse(let description): "Unexpected response: \(description)"
-        }
-    }
-
-    // MARK: Equatable
-    /// Compares the rendered descriptions of two errors.
-    ///
-    /// - Parameters:
-    ///   - lhs: The first error.
-    ///   - rhs: The second error.
-    /// - Returns: Whether their descriptions match, regardless of underlying error identity.
-    public static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.description == rhs.description
-    }
-}

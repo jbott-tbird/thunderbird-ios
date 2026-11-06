@@ -1,6 +1,19 @@
 // swift-tools-version: 6.2
 
+import Foundation
 import PackageDescription
+
+// Xcode's Build Documentation action reads package-target settings, not the
+// command-line driver's xcconfig. Include implementation symbols in local
+// Debug documentation for every Core module without changing Swift access levels
+// or Release settings. The documentation driver supplies the environment override.
+let coreDocumentationAccessLevel = ProcessInfo.processInfo.environment["CORE_DOCUMENTATION_ACCESS_LEVEL"] ?? "private"
+let contributorDocumentationSettings: [SwiftSetting] = [
+    .unsafeFlags(
+        ["-symbol-graph-minimum-access-level", coreDocumentationAccessLevel, "-emit-extension-block-symbols"],
+        .when(configuration: .debug)
+    )
+]
 
 let package: Package = Package(
     name: "Core",
@@ -160,3 +173,14 @@ let package: Package = Package(
                 "SMTP"
             ])
     ])
+
+// Package-target settings also reach Xcode's Product > Build Documentation action.
+// Test targets and dependency packages keep their existing settings.
+for target in package.targets {
+    switch target.type {
+    case .regular, .executable:
+        target.swiftSettings = (target.swiftSettings ?? []) + contributorDocumentationSettings
+    default:
+        break
+    }
+}

@@ -32,7 +32,35 @@
 /// The current IMAP client bootstrap always uses implicit TLS.
 /// See [RFC 2595](https://www.rfc-editor.org/rfc/rfc2595.html) for `STARTTLS` and
 /// [RFC 8314](https://www.rfc-editor.org/rfc/rfc8314.html) for implicit TLS.
-///
+
+public enum ConnectionSecurity: String, Codable, CaseIterable, CustomStringConvertible, Identifiable, Sendable {
+    /// Requests upgrading a plaintext connection using `STARTTLS`.
+
+    case startTLS = "STARTTLS"
+
+    /// Requests TLS from the beginning of the connection.
+
+    case tls = "SSL/TLS"
+
+    /// Requests an unencrypted connection.
+
+    case none
+
+    /// An alias for implicit TLS.
+
+    public static var ssl: Self { .tls }
+
+    // MARK: CustomStringConvertible
+    /// A readable representation for display and logging.
+
+    public var description: String { rawValue }
+
+    // MARK: Identifiable
+    /// The stable identity string for this value.
+
+    public var id: String { rawValue }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Enums-ConnectionSecurity
 /// }
@@ -81,24 +109,3 @@
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-public enum ConnectionSecurity: String, Codable, CaseIterable, CustomStringConvertible, Identifiable, Sendable {
-    /// Requests upgrading a plaintext connection using `STARTTLS`.
-    case startTLS = "STARTTLS"
-
-    /// Requests TLS from the beginning of the connection.
-    case tls = "SSL/TLS"
-
-    /// Requests an unencrypted connection.
-    case none
-
-    /// An alias for implicit TLS.
-    public static var ssl: Self { .tls }
-
-    // MARK: CustomStringConvertible
-    /// A readable representation for display and logging.
-    public var description: String { rawValue }
-
-    // MARK: Identifiable
-    /// The stable identity string for this value.
-    public var id: String { rawValue }
-}

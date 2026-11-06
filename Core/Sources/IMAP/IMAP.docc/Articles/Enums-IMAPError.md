@@ -4,9 +4,7 @@ Read the concrete inputs, protocol syntax, and parsed results associated with IM
 
 ## Code connection
 
-This article accompanies ``IMAPError`` and explains the implementation in `Core/Sources/IMAP/Enums/IMAPError.swift`.
-
-For API contracts, see ``IMAPError``. Return to <doc:IMAP> to browse the other IMAP walkthroughs.
+This walkthrough documents ``IMAPError`` in `Core/Sources/IMAP/Enums/IMAPError.swift`. Read the declaration-attached usage, API contracts, and access notices on those symbol pages, including in Documentation Preview. Return to <doc:IMAP> for the source-folder index and access inventories.
 
 ## Walkthrough
 

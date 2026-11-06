@@ -5,6 +5,8 @@
 import NIOCore
 import NIOIMAP
 
+/// - Warning: This class is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
 /// ## Swift usage
 ///
 /// ```swift
@@ -42,7 +44,154 @@ import NIOIMAP
 /// The stream is finished before the completion promise is resolved. State is managed
 /// on the channel event loop. See [RFC 2177, section
 /// 3](https://www.rfc-editor.org/rfc/rfc2177.html#section-3).
-///
+
+class IdleHandler: IMAPCommandHandler, @unchecked Sendable {
+    /// The asynchronous stream destination for mailbox change events.
+
+    typealias Continuation = AsyncStream<IdleEvent>.Continuation
+
+    /// - Warning: This property is not public. It is part of the internal implementation of the IMAP module and can be used only within that module. Its setter is private, so its value can be changed only within the enclosing type and its extensions in the same Swift file.
+    ///
+    /// The stream destination; `nil` discards decoded events.
+
+    private(set) var continuation: Continuation? = nil
+
+    /// Creates an `IDLE` handler that delivers events to an asynchronous stream.
+    ///
+    /// - Parameters:
+    ///   - tag: The tag of the long-running `IDLE` command.
+    ///   - promise: The promise resolved when `IDLE` ends.
+    ///   - continuation: The stream destination, or `nil` to discard events.
+
+    convenience init(tag: String, promise: EventLoopPromise<Void>, continuation: Continuation?) {
+        self.init(tag: tag, promise: promise)
+        self.continuation = continuation
+    }
+
+    /// - Warning: This property is private. It is part of the IMAP implementation and can be used only within the enclosing type and its extensions in the same Swift file.
+    ///
+    /// The decoded attributes accumulated for the current message.
+
+    private var components: [Message.Component] = []
+
+    /// - Warning: This property is private. It is part of the IMAP implementation and can be used only within the enclosing type and its extensions in the same Swift file.
+    ///
+    /// The sequence number of the message currently being assembled.
+
+    private var sequenceNumber: SequenceNumber?
+
+    // MARK: IMAPCommandHandler
+    /// The decoded inbound value accepted by this handler.
+
+    typealias InboundIn = Response
+
+    /// The inbound value forwarded to the next handler.
+
+    typealias InboundOut = Response
+
+    /// The value delivered when the command completes successfully.
+
+    typealias Result = Void
+
+    /// The latest captured tagged `CLIENTBUG` diagnostic, or `nil` when absent.
+
+    var clientBug: String? = nil
+
+    /// The event-loop promise completed with the command result or an error.
+
+    let promise: EventLoopPromise<Result>
+
+    /// The client-generated tag assigned to the pending command.
+
+    let tag: String
+
+    /// Creates an `IDLE` handler without a stream destination.
+    ///
+    /// - Parameters:
+    ///   - tag: The `IDLE` command tag.
+    ///   - promise: The promise resolved when `IDLE` ends.
+
+    required init(tag: String, promise: EventLoopPromise<Result>) {
+        self.promise = promise
+        self.tag = tag
+    }
+
+    /// Translates supported server responses into stream events and forwards inbound data.
+    ///
+    /// - Parameters:
+    ///   - context: The context used to forward the response.
+    ///   - data: The wrapped NIOIMAP response.
+
+    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+        let response: Response = unwrapInboundIn(data)
+        clientBug = response.clientBug
+        switch response {
+        case .tagged(let taggedResponse):
+            // Always finish continuation first, then fulfill promise
+            continuation?.finish()
+            switch taggedResponse.state {
+            case .bad(let text), .no(let text):
+                promise.fail(IMAPError.commandFailed(text.text))
+            case .ok:
+                promise.succeed()
+            }
+        case .untagged(let payload):
+            switch payload {
+            case .conditionalState(let status):
+                switch status {
+                case .bye(let text):
+                    continuation?.yield(.bye(text.text))
+                    continuation?.finish()
+                    promise.succeed()
+                default:
+                    break
+                }
+            case .mailboxData(let data):
+                switch data {
+                case .exists(let count):
+                    continuation?.yield(.status(MailboxStatus(messageCount: count)))
+                case .recent(let count):
+                    continuation?.yield(.status(MailboxStatus(recentCount: count)))
+                default:
+                    break
+                }
+            case .messageData(let data):
+                switch data {
+                case .expunge(let sequenceNumber):
+                    continuation?.yield(.expunge(sequenceNumber))
+                default:
+                    break
+                }
+            default:
+                break
+            }
+        case .fetch(let response):
+            switch response {
+            case .start(let sequenceNumber):
+                self.sequenceNumber = sequenceNumber
+                components = []
+            case .simpleAttribute(let attribute):
+                guard let component: Message.Component = Message.Component(attribute) else { break }
+                components.append(component)
+            case .finish:
+                guard let sequenceNumber, !components.isEmpty else { break }
+                continuation?.yield(.fetch(sequenceNumber, components))
+                self.sequenceNumber = nil
+                components = []
+            default:
+                break
+            }
+        case .fatal(let text):
+            continuation?.yield(.bye(text.text))
+            continuation?.finish()
+            promise.succeed()
+        default:
+            break
+        }
+        context.fireChannelRead(data)
+    }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Handlers-IdleHandler
 /// }
@@ -120,130 +269,3 @@ import NIOIMAP
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-class IdleHandler: IMAPCommandHandler, @unchecked Sendable {
-    /// The asynchronous stream destination for mailbox change events.
-    typealias Continuation = AsyncStream<IdleEvent>.Continuation
-
-    /// The stream destination; `nil` discards decoded events.
-    private(set) var continuation: Continuation? = nil
-
-    /// Creates an `IDLE` handler that delivers events to an asynchronous stream.
-    ///
-    /// - Parameters:
-    ///   - tag: The tag of the long-running `IDLE` command.
-    ///   - promise: The promise resolved when `IDLE` ends.
-    ///   - continuation: The stream destination, or `nil` to discard events.
-    convenience init(tag: String, promise: EventLoopPromise<Void>, continuation: Continuation?) {
-        self.init(tag: tag, promise: promise)
-        self.continuation = continuation
-    }
-
-    /// The decoded attributes accumulated for the current message.
-    private var components: [Message.Component] = []
-
-    /// The sequence number of the message currently being assembled.
-    private var sequenceNumber: SequenceNumber?
-
-    // MARK: IMAPCommandHandler
-    /// The decoded inbound value accepted by this handler.
-    typealias InboundIn = Response
-
-    /// The inbound value forwarded to the next handler.
-    typealias InboundOut = Response
-
-    /// The value delivered when the command completes successfully.
-    typealias Result = Void
-
-    /// The latest captured tagged `CLIENTBUG` diagnostic, or `nil` when absent.
-    var clientBug: String? = nil
-
-    /// The event-loop promise completed with the command result or an error.
-    let promise: EventLoopPromise<Result>
-
-    /// The client-generated tag assigned to the pending command.
-    let tag: String
-
-    /// Creates an `IDLE` handler without a stream destination.
-    ///
-    /// - Parameters:
-    ///   - tag: The `IDLE` command tag.
-    ///   - promise: The promise resolved when `IDLE` ends.
-    required init(tag: String, promise: EventLoopPromise<Result>) {
-        self.promise = promise
-        self.tag = tag
-    }
-
-    /// Translates supported server responses into stream events and forwards inbound data.
-    ///
-    /// - Parameters:
-    ///   - context: The context used to forward the response.
-    ///   - data: The wrapped NIOIMAP response.
-    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
-        let response: Response = unwrapInboundIn(data)
-        clientBug = response.clientBug
-        switch response {
-        case .tagged(let taggedResponse):
-            // Always finish continuation first, then fulfill promise
-            continuation?.finish()
-            switch taggedResponse.state {
-            case .bad(let text), .no(let text):
-                promise.fail(IMAPError.commandFailed(text.text))
-            case .ok:
-                promise.succeed()
-            }
-        case .untagged(let payload):
-            switch payload {
-            case .conditionalState(let status):
-                switch status {
-                case .bye(let text):
-                    continuation?.yield(.bye(text.text))
-                    continuation?.finish()
-                    promise.succeed()
-                default:
-                    break
-                }
-            case .mailboxData(let data):
-                switch data {
-                case .exists(let count):
-                    continuation?.yield(.status(MailboxStatus(messageCount: count)))
-                case .recent(let count):
-                    continuation?.yield(.status(MailboxStatus(recentCount: count)))
-                default:
-                    break
-                }
-            case .messageData(let data):
-                switch data {
-                case .expunge(let sequenceNumber):
-                    continuation?.yield(.expunge(sequenceNumber))
-                default:
-                    break
-                }
-            default:
-                break
-            }
-        case .fetch(let response):
-            switch response {
-            case .start(let sequenceNumber):
-                self.sequenceNumber = sequenceNumber
-                components = []
-            case .simpleAttribute(let attribute):
-                guard let component: Message.Component = Message.Component(attribute) else { break }
-                components.append(component)
-            case .finish:
-                guard let sequenceNumber, !components.isEmpty else { break }
-                continuation?.yield(.fetch(sequenceNumber, components))
-                self.sequenceNumber = nil
-                components = []
-            default:
-                break
-            }
-        case .fatal(let text):
-            continuation?.yield(.bye(text.text))
-            continuation?.finish()
-            promise.succeed()
-        default:
-            break
-        }
-        context.fireChannelRead(data)
-    }
-}

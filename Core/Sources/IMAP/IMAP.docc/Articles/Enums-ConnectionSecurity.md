@@ -4,9 +4,7 @@ Read the concrete inputs, protocol syntax, and parsed results associated with Co
 
 ## Code connection
 
-This article accompanies ``ConnectionSecurity`` and explains the implementation in `Core/Sources/IMAP/Enums/ConnectionSecurity.swift`.
-
-For API contracts, see ``ConnectionSecurity``. Return to <doc:IMAP> to browse the other IMAP walkthroughs.
+This walkthrough documents ``ConnectionSecurity`` in `Core/Sources/IMAP/Enums/ConnectionSecurity.swift`. Read the declaration-attached usage, API contracts, and access notices on those symbol pages, including in Documentation Preview. Return to <doc:IMAP> for the source-folder index and access inventories.
 
 ## Walkthrough
 

@@ -5,17 +5,20 @@
 import NIOCore
 import NIOIMAP
 
+/// - Warning: This struct is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
 /// ## Swift usage
 ///
 /// ```swift
 /// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
 /// // after connecting and authenticating.
 /// // Rename the existing Projects folder using the server's / delimiter.
-/// let command = RenameCommand(MailboxName("Projects"), to: MailboxName("Work/Projects"))
 ///
 /// // Representative IMAP exchange; execute chooses the actual tag.
 /// // C: A001 RENAME "Projects" "Work/Projects"
 /// // S: A001 OK RENAME completed
+///
+/// let command = RenameCommand(MailboxName("Projects"), to: MailboxName("Work/Projects"))
 ///
 /// // Send the command and wait for completion; failures throw.
 /// try await execute(command: command)
@@ -45,7 +48,50 @@ import NIOIMAP
 /// refresh cached mailbox paths or subscriptions after the operation.
 ///
 /// See [RFC 3501, section 6.3.5](https://www.rfc-editor.org/rfc/rfc3501.html#section-6.3.5).
-///
+
+struct RenameCommand: IMAPCommand {
+    /// The mailbox name sent as a command argument.
+
+    let mailboxName: MailboxName
+
+    /// The new mailbox name requested by `RENAME`.
+
+    let targetName: MailboxName
+
+    /// Creates the `RENAME` command.
+    ///
+    /// - Parameters:
+    ///   - mailboxName: The mailbox name sent to the server.
+    ///   - targetName: The destination name for the mailbox.
+
+    init(_ mailboxName: MailboxName, to targetName: MailboxName) {
+        self.mailboxName = mailboxName
+        self.targetName = targetName
+    }
+
+    // MARK: IMAPCommand
+    /// The value delivered when the command completes successfully.
+
+    typealias Result = Void
+
+    /// The response handler that produces this command's result.
+
+    typealias Handler = VoidResultHandler
+
+    /// The readable command name used in logs and error descriptions.
+
+    var name: String { "rename \"\(mailboxName)\" to \"\(targetName)\"" }
+
+    /// Creates the wire command with the supplied client tag.
+    ///
+    /// - Parameter tag: The identifier used to associate the server completion with this command.
+    /// - Returns: The NIOIMAP command ready for encoding and transmission.
+
+    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
+        TaggedCommand(tag: tag, command: .rename(from: mailboxName, to: targetName, parameters: [:]))
+    }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Commands-RenameCommand
 /// }
@@ -107,38 +153,3 @@ import NIOIMAP
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-struct RenameCommand: IMAPCommand {
-    /// The mailbox name sent as a command argument.
-    let mailboxName: MailboxName
-
-    /// The new mailbox name requested by `RENAME`.
-    let targetName: MailboxName
-
-    /// Creates the `RENAME` command.
-    ///
-    /// - Parameters:
-    ///   - mailboxName: The mailbox name sent to the server.
-    ///   - targetName: The destination name for the mailbox.
-    init(_ mailboxName: MailboxName, to targetName: MailboxName) {
-        self.mailboxName = mailboxName
-        self.targetName = targetName
-    }
-
-    // MARK: IMAPCommand
-    /// The value delivered when the command completes successfully.
-    typealias Result = Void
-
-    /// The response handler that produces this command's result.
-    typealias Handler = VoidResultHandler
-
-    /// The readable command name used in logs and error descriptions.
-    var name: String { "rename \"\(mailboxName)\" to \"\(targetName)\"" }
-
-    /// Creates the wire command with the supplied client tag.
-    ///
-    /// - Parameter tag: The identifier used to associate the server completion with this command.
-    /// - Returns: The NIOIMAP command ready for encoding and transmission.
-    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
-        TaggedCommand(tag: tag, command: .rename(from: mailboxName, to: targetName, parameters: [:]))
-    }
-}

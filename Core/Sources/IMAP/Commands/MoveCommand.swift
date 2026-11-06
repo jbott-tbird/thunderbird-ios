@@ -5,6 +5,8 @@
 import NIOCore
 import NIOIMAP
 
+/// - Warning: This struct is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
 /// ## Swift usage
 ///
 /// ```swift
@@ -15,12 +17,13 @@ import NIOIMAP
 /// // The server must advertise MOVE; Archive must already exist.
 /// try isSupported(Capability(rawValue: "MOVE")!)
 /// let messages = SequenceSet(SequenceNumber(rawValue: 2))
-/// let command = MoveCommand(messages, to: MailboxName("Archive"))
 ///
 /// // Representative IMAP exchange; execute chooses the actual tag.
 /// // C: A001 MOVE 2 "Archive"
 /// // S: * 2 EXPUNGE
 /// // S: A001 OK MOVE completed
+///
+/// let command = MoveCommand(messages, to: MailboxName("Archive"))
 ///
 /// // Send the command and wait for completion; failures throw.
 /// try await execute(command: command)
@@ -54,7 +57,50 @@ import NIOIMAP
 ///
 /// Requires the `MOVE` extension; see [RFC 6851, section
 /// 3](https://www.rfc-editor.org/rfc/rfc6851.html#section-3).
-///
+
+struct MoveCommand: IMAPCommand {
+    /// The nonempty message identifier set in the selected mailbox.
+
+    let identifiers: MessageIdentifierSetNonEmpty<SequenceNumber>
+
+    /// The mailbox name sent as a command argument.
+
+    let mailboxName: MailboxName
+
+    /// Creates the `MOVE` command.
+    ///
+    /// - Parameters:
+    ///   - identifiers: A nonempty set of message identifiers in the selected mailbox.
+    ///   - mailboxName: The mailbox name sent to the server.
+
+    init(_ identifiers: MessageIdentifierSetNonEmpty<SequenceNumber>, to mailboxName: MailboxName) {
+        self.identifiers = identifiers
+        self.mailboxName = mailboxName
+    }
+
+    // MARK: IMAPCommand
+    /// The value delivered when the command completes successfully.
+
+    typealias Result = Void
+
+    /// The response handler that produces this command's result.
+
+    typealias Handler = VoidResultHandler
+
+    /// The readable command name used in logs and error descriptions.
+
+    var name: String { "move" }
+
+    /// Creates the wire command with the supplied client tag.
+    ///
+    /// - Parameter tag: The identifier used to associate the server completion with this command.
+    /// - Returns: The NIOIMAP command ready for encoding and transmission.
+
+    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
+        TaggedCommand(tag: tag, command: .move(.set(identifiers), mailboxName))
+    }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Commands-MoveCommand
 /// }
@@ -120,38 +166,3 @@ import NIOIMAP
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-struct MoveCommand: IMAPCommand {
-    /// The nonempty message identifier set in the selected mailbox.
-    let identifiers: MessageIdentifierSetNonEmpty<SequenceNumber>
-
-    /// The mailbox name sent as a command argument.
-    let mailboxName: MailboxName
-
-    /// Creates the `MOVE` command.
-    ///
-    /// - Parameters:
-    ///   - identifiers: A nonempty set of message identifiers in the selected mailbox.
-    ///   - mailboxName: The mailbox name sent to the server.
-    init(_ identifiers: MessageIdentifierSetNonEmpty<SequenceNumber>, to mailboxName: MailboxName) {
-        self.identifiers = identifiers
-        self.mailboxName = mailboxName
-    }
-
-    // MARK: IMAPCommand
-    /// The value delivered when the command completes successfully.
-    typealias Result = Void
-
-    /// The response handler that produces this command's result.
-    typealias Handler = VoidResultHandler
-
-    /// The readable command name used in logs and error descriptions.
-    var name: String { "move" }
-
-    /// Creates the wire command with the supplied client tag.
-    ///
-    /// - Parameter tag: The identifier used to associate the server completion with this command.
-    /// - Returns: The NIOIMAP command ready for encoding and transmission.
-    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
-        TaggedCommand(tag: tag, command: .move(.set(identifiers), mailboxName))
-    }
-}

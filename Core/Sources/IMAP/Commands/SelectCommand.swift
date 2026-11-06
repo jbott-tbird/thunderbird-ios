@@ -5,18 +5,21 @@
 import NIOCore
 import NIOIMAP
 
+/// - Warning: This struct is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
 /// ## Swift usage
 ///
 /// ```swift
 /// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
 /// // after connecting and authenticating.
 /// // Open INBOX for message operations, requesting read/write access.
-/// let command = SelectCommand(MailboxName("INBOX"))
 ///
 /// // Representative IMAP exchange; execute chooses the actual tag.
 /// // C: A001 SELECT "INBOX"
 /// // S: * 8 EXISTS
 /// // S: A001 OK [READ-WRITE] SELECT completed
+///
+/// let command = SelectCommand(MailboxName("INBOX"))
 ///
 /// // Send the command and wait for completion; failures throw.
 /// let status = try await execute(command: command)
@@ -51,7 +54,176 @@ import NIOIMAP
 /// MailboxStatus.unseenCount must not be interpreted as an actual unread count.
 ///
 /// See [RFC 3501, section 6.3.1](https://www.rfc-editor.org/rfc/rfc3501.html#section-6.3.1).
+
+struct SelectCommand: IMAPCommand {
+    /// The mailbox name sent as a command argument.
+
+    let mailboxName: MailboxName
+
+    /// Creates the `SELECT` command.
+    ///
+    /// - Parameter mailboxName: The mailbox name sent to the server.
+
+    init(_ mailboxName: MailboxName) {
+        self.mailboxName = mailboxName
+    }
+
+    // MARK: IMAPCommand
+    /// The value delivered when the command completes successfully.
+
+    typealias Result = MailboxStatus
+
+    /// The response handler that produces this command's result.
+
+    typealias Handler = SelectHandler
+
+    /// The readable command name used in logs and error descriptions.
+
+    var name: String { "select \"\(mailboxName)\"" }
+
+    /// Creates the wire command with the supplied client tag.
+    ///
+    /// - Parameter tag: The identifier used to associate the server completion with this command.
+    /// - Returns: The NIOIMAP command ready for encoding and transmission.
+
+    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
+        TaggedCommand(tag: tag, command: .select(mailboxName))
+    }
+}
+
+/// - Warning: This class is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
 ///
+/// ## Swift usage
+///
+/// ```swift
+/// // Inside the IMAP module, with an existing connected NIO channel:
+/// let promise = channel.eventLoop.makePromise(of: SelectHandler.Result.self)
+/// let handler = SelectHandler(tag: "A001", promise: promise)
+/// try await channel.pipeline.addHandler(handler).get()
+/// let result = promise.futureResult
+/// ```
+///
+/// This pipeline setup requires an existing Channel named channel and an async throwing context. It
+/// installs the response collector without sending a command. Its future completes only when the
+/// handler processes a completion or error; the client executor normally manages writing, timeout, and
+///
+/// ## Purpose
+///
+/// Aggregates the mailbox status fields handled for `SELECT` and `EXAMINE` responses.
+///
+/// ## Overview
+///
+/// Use this shared collector for `SELECT` and `EXAMINE` because both return initial mailbox
+/// state before their tagged completion. It retains EXISTS/`RECENT` counts and recognized
+/// `UIDNEXT`, `UIDVALIDITY`, and `UNSEEN` codes, then resolves a MailboxStatus on tagged `OK`.
+/// Other selection data, including supported flags and access mode, is forwarded but not stored.
+///
+/// ## Protocol context
+///
+/// RFC 3501 defines `UNSEEN` here as the sequence number of the first unread message.
+/// The current assignment to unseenCount preserves that number under a misleading field
+/// name; it must not be used as an unread-count badge. `STATUS` `UNSEEN` is the count form.
+///
+/// Mutable response state is intended to be used on the channel event loop.
+
+class SelectHandler: IMAPCommandHandler, @unchecked Sendable {
+
+    // MARK: IMAPCommandHandler
+    /// The decoded inbound value accepted by this handler.
+
+    typealias InboundIn = Response
+
+    /// The inbound value forwarded to the next handler.
+
+    typealias InboundOut = Response
+
+    /// The value delivered when the command completes successfully.
+
+    typealias Result = MailboxStatus
+
+    /// The mailbox status fields collected from server responses.
+
+    var status: MailboxStatus = MailboxStatus()
+
+    /// The latest captured tagged `CLIENTBUG` diagnostic, or `nil` when absent.
+
+    var clientBug: String? = nil
+
+    /// The event-loop promise completed with the command result or an error.
+
+    let promise: EventLoopPromise<Result>
+
+    /// The client-generated tag assigned to the pending command.
+
+    let tag: String
+
+    /// Creates a response handler for one command.
+    ///
+    /// - Parameters:
+    ///   - tag: The client tag assigned to the command.
+    ///   - promise: The event-loop promise to complete with the result or a server error.
+
+    required init(tag: String, promise: EventLoopPromise<Result>) {
+        self.promise = promise
+        self.tag = tag
+    }
+
+    /// Processes a decoded response, updates the pending result, and forwards the response.
+    ///
+    /// - Parameters:
+    ///   - context: The channel context used to forward inbound data.
+    ///   - data: A wrapped NIOIMAP response, including command completion or untagged data.
+
+    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+        let response: Response = unwrapInboundIn(data)
+        clientBug = response.clientBug
+        switch response {
+        case .tagged(let taggedResponse):
+            switch taggedResponse.state {
+            case .bad(let text), .no(let text):
+                promise.fail(IMAPError.commandFailed(text.text))
+            case .ok:
+                promise.succeed(status)
+            }
+        case .untagged(let payload):
+            // Aggregate any `MailboxStatus` elements returned in mail server response
+            switch payload {
+            case .conditionalState(let status):
+                switch status {
+                case .ok(let responseText):
+                    switch responseText.code {
+                    case .uidNext(let uid):
+                        self.status.nextUID = uid
+                    case .uidValidity(let uid):
+                        self.status.uidValidity = uid
+                    case .unseen(let count):
+                        self.status.unseenCount = Int(count.rawValue)
+                    default:
+                        break
+                    }
+                default:
+                    break
+                }
+            case .mailboxData(let data):
+                switch data {
+                case .exists(let count):
+                    status.messageCount = count
+                case .recent(let count):
+                    status.recentCount = count
+                default:
+                    break
+                }
+                break
+            default:
+                break
+            }
+        default:
+            break
+        }
+        context.fireChannelRead(data)
+    }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Commands-SelectCommand
 /// }
@@ -116,154 +288,3 @@ import NIOIMAP
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-struct SelectCommand: IMAPCommand {
-    /// The mailbox name sent as a command argument.
-    let mailboxName: MailboxName
-
-    /// Creates the `SELECT` command.
-    ///
-    /// - Parameter mailboxName: The mailbox name sent to the server.
-    init(_ mailboxName: MailboxName) {
-        self.mailboxName = mailboxName
-    }
-
-    // MARK: IMAPCommand
-    /// The value delivered when the command completes successfully.
-    typealias Result = MailboxStatus
-
-    /// The response handler that produces this command's result.
-    typealias Handler = SelectHandler
-
-    /// The readable command name used in logs and error descriptions.
-    var name: String { "select \"\(mailboxName)\"" }
-
-    /// Creates the wire command with the supplied client tag.
-    ///
-    /// - Parameter tag: The identifier used to associate the server completion with this command.
-    /// - Returns: The NIOIMAP command ready for encoding and transmission.
-    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
-        TaggedCommand(tag: tag, command: .select(mailboxName))
-    }
-}
-
-/// ## Swift usage
-///
-/// ```swift
-/// // Inside the IMAP module, with an existing connected NIO channel:
-/// let promise = channel.eventLoop.makePromise(of: SelectHandler.Result.self)
-/// let handler = SelectHandler(tag: "A001", promise: promise)
-/// try await channel.pipeline.addHandler(handler).get()
-/// let result = promise.futureResult
-/// ```
-///
-/// This pipeline setup requires an existing Channel named channel and an async throwing context. It
-/// installs the response collector without sending a command. Its future completes only when the
-/// handler processes a completion or error; the client executor normally manages writing, timeout, and
-/// removal.
-///
-/// ## Purpose
-///
-/// Aggregates the mailbox status fields handled for `SELECT` and `EXAMINE` responses.
-///
-/// ## Overview
-///
-/// Use this shared collector for `SELECT` and `EXAMINE` because both return initial mailbox
-/// state before their tagged completion. It retains EXISTS/`RECENT` counts and recognized
-/// `UIDNEXT`, `UIDVALIDITY`, and `UNSEEN` codes, then resolves a MailboxStatus on tagged `OK`.
-/// Other selection data, including supported flags and access mode, is forwarded but not stored.
-///
-/// ## Protocol context
-///
-/// RFC 3501 defines `UNSEEN` here as the sequence number of the first unread message.
-/// The current assignment to unseenCount preserves that number under a misleading field
-/// name; it must not be used as an unread-count badge. `STATUS` `UNSEEN` is the count form.
-///
-/// Mutable response state is intended to be used on the channel event loop.
-class SelectHandler: IMAPCommandHandler, @unchecked Sendable {
-
-    // MARK: IMAPCommandHandler
-    /// The decoded inbound value accepted by this handler.
-    typealias InboundIn = Response
-
-    /// The inbound value forwarded to the next handler.
-    typealias InboundOut = Response
-
-    /// The value delivered when the command completes successfully.
-    typealias Result = MailboxStatus
-
-    /// The mailbox status fields collected from server responses.
-    var status: MailboxStatus = MailboxStatus()
-
-    /// The latest captured tagged `CLIENTBUG` diagnostic, or `nil` when absent.
-    var clientBug: String? = nil
-
-    /// The event-loop promise completed with the command result or an error.
-    let promise: EventLoopPromise<Result>
-
-    /// The client-generated tag assigned to the pending command.
-    let tag: String
-
-    /// Creates a response handler for one command.
-    ///
-    /// - Parameters:
-    ///   - tag: The client tag assigned to the command.
-    ///   - promise: The event-loop promise to complete with the result or a server error.
-    required init(tag: String, promise: EventLoopPromise<Result>) {
-        self.promise = promise
-        self.tag = tag
-    }
-
-    /// Processes a decoded response, updates the pending result, and forwards the response.
-    ///
-    /// - Parameters:
-    ///   - context: The channel context used to forward inbound data.
-    ///   - data: A wrapped NIOIMAP response, including command completion or untagged data.
-    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
-        let response: Response = unwrapInboundIn(data)
-        clientBug = response.clientBug
-        switch response {
-        case .tagged(let taggedResponse):
-            switch taggedResponse.state {
-            case .bad(let text), .no(let text):
-                promise.fail(IMAPError.commandFailed(text.text))
-            case .ok:
-                promise.succeed(status)
-            }
-        case .untagged(let payload):
-            // Aggregate any `MailboxStatus` elements returned in mail server response
-            switch payload {
-            case .conditionalState(let status):
-                switch status {
-                case .ok(let responseText):
-                    switch responseText.code {
-                    case .uidNext(let uid):
-                        self.status.nextUID = uid
-                    case .uidValidity(let uid):
-                        self.status.uidValidity = uid
-                    case .unseen(let count):
-                        self.status.unseenCount = Int(count.rawValue)
-                    default:
-                        break
-                    }
-                default:
-                    break
-                }
-            case .mailboxData(let data):
-                switch data {
-                case .exists(let count):
-                    status.messageCount = count
-                case .recent(let count):
-                    status.recentCount = count
-                default:
-                    break
-                }
-                break
-            default:
-                break
-            }
-        default:
-            break
-        }
-        context.fireChannelRead(data)
-    }
-}

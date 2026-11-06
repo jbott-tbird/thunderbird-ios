@@ -5,17 +5,20 @@
 import NIOCore
 import NIOIMAP
 
+/// - Warning: This struct is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
 /// ## Swift usage
 ///
 /// ```swift
 /// // Inside an async throwing IMAPClient instance method in IMAPClient.swift,
 /// // after connecting and authenticating.
 /// // Remove Projects from the subscription list while keeping the mailbox.
-/// let command = UnsubscribeCommand(MailboxName("Projects"))
 ///
 /// // Representative IMAP exchange; execute chooses the actual tag.
 /// // C: A001 UNSUBSCRIBE "Projects"
 /// // S: A001 OK UNSUBSCRIBE completed
+///
+/// let command = UnsubscribeCommand(MailboxName("Projects"))
 ///
 /// // Send the command and wait for completion; failures throw.
 /// try await execute(command: command)
@@ -45,7 +48,43 @@ import NIOIMAP
 /// if the UI needs the latest subscription attributes.
 ///
 /// See [RFC 3501, section 6.3.7](https://www.rfc-editor.org/rfc/rfc3501.html#section-6.3.7).
-///
+
+struct UnsubscribeCommand: IMAPCommand {
+    /// The mailbox name sent as a command argument.
+
+    let mailboxName: MailboxName
+
+    /// Creates the `UNSUBSCRIBE` command.
+    ///
+    /// - Parameter mailboxName: The mailbox name sent to the server.
+
+    init(_ mailboxName: MailboxName) {
+        self.mailboxName = mailboxName
+    }
+
+    // MARK: IMAPCommand
+    /// The value delivered when the command completes successfully.
+
+    typealias Result = Void
+
+    /// The response handler that produces this command's result.
+
+    typealias Handler = VoidResultHandler
+
+    /// The readable command name used in logs and error descriptions.
+
+    var name: String { "unsubscribe \"\(mailboxName)\"" }
+
+    /// Creates the wire command with the supplied client tag.
+    ///
+    /// - Parameter tag: The identifier used to associate the server completion with this command.
+    /// - Returns: The NIOIMAP command ready for encoding and transmission.
+
+    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
+        TaggedCommand(tag: tag, command: .unsubscribe(mailboxName))
+    }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Commands-UnsubscribeCommand
 /// }
@@ -106,32 +145,3 @@ import NIOIMAP
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-struct UnsubscribeCommand: IMAPCommand {
-    /// The mailbox name sent as a command argument.
-    let mailboxName: MailboxName
-
-    /// Creates the `UNSUBSCRIBE` command.
-    ///
-    /// - Parameter mailboxName: The mailbox name sent to the server.
-    init(_ mailboxName: MailboxName) {
-        self.mailboxName = mailboxName
-    }
-
-    // MARK: IMAPCommand
-    /// The value delivered when the command completes successfully.
-    typealias Result = Void
-
-    /// The response handler that produces this command's result.
-    typealias Handler = VoidResultHandler
-
-    /// The readable command name used in logs and error descriptions.
-    var name: String { "unsubscribe \"\(mailboxName)\"" }
-
-    /// Creates the wire command with the supplied client tag.
-    ///
-    /// - Parameter tag: The identifier used to associate the server completion with this command.
-    /// - Returns: The NIOIMAP command ready for encoding and transmission.
-    func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
-        TaggedCommand(tag: tag, command: .unsubscribe(mailboxName))
-    }
-}

@@ -38,7 +38,50 @@
 ///
 /// The current client transport always uses implicit TLS, irrespective of the stored security mode.
 /// See [RFC 8314, section 3.2](https://www.rfc-editor.org/rfc/rfc8314.html#section-3.2).
-///
+
+public struct Server: CustomStringConvertible, Equatable, Sendable {
+    /// The requested security mode; the current bootstrap always installs implicit TLS.
+
+    public let connectionSecurity: ConnectionSecurity
+
+    /// The default credentials, or `nil` when supplied later.
+
+    public let authentication: Authentication?
+
+    /// The connection hostname used for DNS resolution and TLS verification.
+
+    public let hostname: String
+
+    /// The server TCP port, normally 993 for implicit TLS.
+
+    public let port: Int
+
+    /// Creates an IMAP endpoint configuration.
+    ///
+    /// - Parameters:
+    ///   - connectionSecurity: The requested mode; defaults to implicit TLS.
+    ///   - authentication: Optional credentials used when authentication is requested.
+    ///   - hostname: The server DNS name used for connection and TLS verification.
+    ///   - port: The server port; defaults to 993 for implicit TLS.
+
+    public init(
+        _ connectionSecurity: ConnectionSecurity = .tls,
+        authentication: Authentication? = nil,
+        hostname: String,
+        port: Int = 993
+    ) {
+        self.connectionSecurity = connectionSecurity
+        self.authentication = authentication
+        self.hostname = hostname
+        self.port = port
+    }
+
+    // MARK: CustomStringConvertible
+    /// The endpoint rendered as hostname:port.
+
+    public var description: String { "\(hostname):\(port)" }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Models-Server
 /// }
@@ -86,39 +129,3 @@
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-public struct Server: CustomStringConvertible, Equatable, Sendable {
-    /// The requested security mode; the current bootstrap always installs implicit TLS.
-    public let connectionSecurity: ConnectionSecurity
-
-    /// The default credentials, or `nil` when supplied later.
-    public let authentication: Authentication?
-
-    /// The connection hostname used for DNS resolution and TLS verification.
-    public let hostname: String
-
-    /// The server TCP port, normally 993 for implicit TLS.
-    public let port: Int
-
-    /// Creates an IMAP endpoint configuration.
-    ///
-    /// - Parameters:
-    ///   - connectionSecurity: The requested mode; defaults to implicit TLS.
-    ///   - authentication: Optional credentials used when authentication is requested.
-    ///   - hostname: The server DNS name used for connection and TLS verification.
-    ///   - port: The server port; defaults to 993 for implicit TLS.
-    public init(
-        _ connectionSecurity: ConnectionSecurity = .tls,
-        authentication: Authentication? = nil,
-        hostname: String,
-        port: Int = 993
-    ) {
-        self.connectionSecurity = connectionSecurity
-        self.authentication = authentication
-        self.hostname = hostname
-        self.port = port
-    }
-
-    // MARK: CustomStringConvertible
-    /// The endpoint rendered as hostname:port.
-    public var description: String { "\(hostname):\(port)" }
-}

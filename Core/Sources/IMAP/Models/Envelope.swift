@@ -40,7 +40,151 @@ import NIOIMAPCore
 /// Message body data is held separately by ``Message``.
 ///
 /// See [RFC 3501, section 7.4.2](https://www.rfc-editor.org/rfc/rfc3501.html#section-7.4.2).
+
+public struct Envelope: Sendable {
+    /// The decoded Subject header, or `nil` if absent or undecodable.
+
+    public let subject: String?
+
+    /// The parsed message Date header, distinct from the server `INTERNALDATE`.
+
+    public let date: InternetMessageDate?
+
+    /// The message authors from the From header.
+
+    public let from: [EmailAddressProtocol]
+
+    /// The senders responsible for transmitting the message.
+
+    public let sender: [EmailAddressProtocol]
+
+    /// The Reply-To addresses for replies to this message.
+
+    public let reply: [EmailAddressProtocol]
+
+    /// The primary recipients.
+
+    public let to: [EmailAddressProtocol]
+
+    /// The carbon-copy recipients.
+
+    public let cc: [EmailAddressProtocol]
+
+    /// The blind-copy recipients exposed in the server envelope.
+
+    public let bcc: [EmailAddressProtocol]
+
+    /// The parent message identifier supplied by the envelope.
+
+    public let inReplyTo: String?
+
+    /// The Message-ID header value supplied by the envelope.
+
+    public let messageID: String?
+
+    /// Creates an envelope from already decoded header values.
+    ///
+    /// - Parameters:
+    ///   - subject: The decoded subject, or `nil` if unavailable.
+    ///   - date: The sender-provided message date and time zone.
+    ///   - from: The message authors.
+    ///   - sender: The agents responsible for sending the message.
+    ///   - reply: The Reply-To addresses.
+    ///   - to: The primary recipients.
+    ///   - cc: The carbon-copy recipients.
+    ///   - bcc: The blind-copy recipients exposed in the envelope.
+    ///   - inReplyTo: The parent message identifier, when available.
+    ///   - messageID: The message identifier from the header.
+
+    public init(
+        subject: String? = nil,
+        date: InternetMessageDate? = nil,
+        from: [EmailAddressProtocol] = [],
+        sender: [EmailAddressProtocol] = [],
+        reply: [EmailAddressProtocol] = [],
+        to: [EmailAddressProtocol] = [],
+        cc: [EmailAddressProtocol] = [],
+        bcc: [EmailAddressProtocol] = [],
+        inReplyTo: String? = nil,
+        messageID: String? = nil,
+    ) {
+        self.subject = subject
+        self.date = date
+        self.from = from
+        self.sender = sender
+        self.reply = reply
+        self.to = to
+        self.cc = cc
+        self.bcc = bcc
+        self.inReplyTo = inReplyTo
+        self.messageID = messageID
+    }
+
+    /// - Warning: This initializer is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+    ///
+    /// Decodes an NIOIMAP envelope into domain metadata.
+    ///
+    /// - Parameter envelope: The structured server response.
+    ///
+    /// Subject or date decoding failures leave the respective optional field `nil`.
+
+    init(_ envelope: NIOIMAPCore.Envelope) {
+        subject = try? envelope.subject?.readableBytesView.description.headerDecoded()
+        from = envelope.from.addresses
+        sender = envelope.sender.addresses
+        reply = envelope.reply.addresses
+        to = envelope.to.addresses
+        cc = envelope.cc.addresses
+        bcc = envelope.bcc.addresses
+        inReplyTo = String(envelope.inReplyTo)
+        messageID = String(envelope.messageID)
+        date = try? InternetMessageDate(internetMessageDate: envelope.date)
+    }
+}
+
+// MARK: - String Extension
+/// - Warning: This extension is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
 ///
+/// ## Swift usage
+///
+/// ```swift
+/// let identifier: NIOIMAPCore.MessageID? = NIOIMAPCore.MessageID("<m1@example.test>")
+/// let text = String(identifier)
+/// ```
+///
+/// Inside the IMAP module, convert an optional envelope message identifier. An absent identifier yields
+/// nil rather than an invented message ID.
+///
+/// ## Purpose
+///
+/// Converts an optional NIOIMAP message identifier to a string.
+///
+/// ## Overview
+///
+/// Use this conversion for the optional Message-ID and In-Reply-To values in a parsed
+/// envelope. An absent NIO identifier stays nil; a present identifier uses its existing
+/// text conversion. The helper does not generate IDs, resolve reply chains, or validate
+/// whether the referenced message is available.
+///
+/// ## Protocol context
+///
+/// RFC 5322 section 3.6.4 describes message identifiers as header-level references.
+/// They are distinct from the mailbox UIDs assigned by IMAP.
+
+extension String {
+    /// Copies the textual form of a message identifier.
+    ///
+    /// - Parameter messageID: The optional protocol identifier.
+    /// - Returns: `nil` when the identifier is absent.
+
+    init?(_ messageID: NIOIMAPCore.MessageID?) {
+        guard let messageID else {
+            return nil
+        }
+        self.init(messageID)
+    }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Models-Envelope
 /// }
@@ -99,128 +243,3 @@ import NIOIMAPCore
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-public struct Envelope: Sendable {
-    /// The decoded Subject header, or `nil` if absent or undecodable.
-    public let subject: String?
-
-    /// The parsed message Date header, distinct from the server `INTERNALDATE`.
-    public let date: InternetMessageDate?
-
-    /// The message authors from the From header.
-    public let from: [EmailAddressProtocol]
-
-    /// The senders responsible for transmitting the message.
-    public let sender: [EmailAddressProtocol]
-
-    /// The Reply-To addresses for replies to this message.
-    public let reply: [EmailAddressProtocol]
-
-    /// The primary recipients.
-    public let to: [EmailAddressProtocol]
-
-    /// The carbon-copy recipients.
-    public let cc: [EmailAddressProtocol]
-
-    /// The blind-copy recipients exposed in the server envelope.
-    public let bcc: [EmailAddressProtocol]
-
-    /// The parent message identifier supplied by the envelope.
-    public let inReplyTo: String?
-
-    /// The Message-ID header value supplied by the envelope.
-    public let messageID: String?
-
-    /// Creates an envelope from already decoded header values.
-    ///
-    /// - Parameters:
-    ///   - subject: The decoded subject, or `nil` if unavailable.
-    ///   - date: The sender-provided message date and time zone.
-    ///   - from: The message authors.
-    ///   - sender: The agents responsible for sending the message.
-    ///   - reply: The Reply-To addresses.
-    ///   - to: The primary recipients.
-    ///   - cc: The carbon-copy recipients.
-    ///   - bcc: The blind-copy recipients exposed in the envelope.
-    ///   - inReplyTo: The parent message identifier, when available.
-    ///   - messageID: The message identifier from the header.
-    public init(
-        subject: String? = nil,
-        date: InternetMessageDate? = nil,
-        from: [EmailAddressProtocol] = [],
-        sender: [EmailAddressProtocol] = [],
-        reply: [EmailAddressProtocol] = [],
-        to: [EmailAddressProtocol] = [],
-        cc: [EmailAddressProtocol] = [],
-        bcc: [EmailAddressProtocol] = [],
-        inReplyTo: String? = nil,
-        messageID: String? = nil,
-    ) {
-        self.subject = subject
-        self.date = date
-        self.from = from
-        self.sender = sender
-        self.reply = reply
-        self.to = to
-        self.cc = cc
-        self.bcc = bcc
-        self.inReplyTo = inReplyTo
-        self.messageID = messageID
-    }
-
-    /// Decodes an NIOIMAP envelope into domain metadata.
-    ///
-    /// - Parameter envelope: The structured server response.
-    ///
-    /// Subject or date decoding failures leave the respective optional field `nil`.
-    init(_ envelope: NIOIMAPCore.Envelope) {
-        subject = try? envelope.subject?.readableBytesView.description.headerDecoded()
-        from = envelope.from.addresses
-        sender = envelope.sender.addresses
-        reply = envelope.reply.addresses
-        to = envelope.to.addresses
-        cc = envelope.cc.addresses
-        bcc = envelope.bcc.addresses
-        inReplyTo = String(envelope.inReplyTo)
-        messageID = String(envelope.messageID)
-        date = try? InternetMessageDate(internetMessageDate: envelope.date)
-    }
-}
-
-// MARK: - String Extension
-/// ## Swift usage
-///
-/// ```swift
-/// let identifier: NIOIMAPCore.MessageID? = NIOIMAPCore.MessageID("<m1@example.test>")
-/// let text = String(identifier)
-/// ```
-///
-/// Inside the IMAP module, convert an optional envelope message identifier. An absent identifier yields
-/// nil rather than an invented message ID.
-///
-/// ## Purpose
-///
-/// Converts an optional NIOIMAP message identifier to a string.
-///
-/// ## Overview
-///
-/// Use this conversion for the optional Message-ID and In-Reply-To values in a parsed
-/// envelope. An absent NIO identifier stays nil; a present identifier uses its existing
-/// text conversion. The helper does not generate IDs, resolve reply chains, or validate
-/// whether the referenced message is available.
-///
-/// ## Protocol context
-///
-/// RFC 5322 section 3.6.4 describes message identifiers as header-level references.
-/// They are distinct from the mailbox UIDs assigned by IMAP.
-extension String {
-    /// Copies the textual form of a message identifier.
-    ///
-    /// - Parameter messageID: The optional protocol identifier.
-    /// - Returns: `nil` when the identifier is absent.
-    init?(_ messageID: NIOIMAPCore.MessageID?) {
-        guard let messageID else {
-            return nil
-        }
-        self.init(messageID)
-    }
-}

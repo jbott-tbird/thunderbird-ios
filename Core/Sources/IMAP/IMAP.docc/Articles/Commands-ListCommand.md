@@ -4,9 +4,7 @@ Read the concrete inputs, protocol syntax, and parsed results associated with Li
 
 ## Code connection
 
-This article accompanies ``IMAPClient`` and explains the implementation in `Core/Sources/IMAP/Commands/ListCommand.swift`.
-
-For API contracts, see ``IMAPClient``. Return to <doc:IMAP> to browse the other IMAP walkthroughs.
+This walkthrough documents ``ListCommand``, ``ListHandler`` in `Core/Sources/IMAP/Commands/ListCommand.swift`. Read the declaration-attached usage, API contracts, and access notices on those symbol pages, including in Documentation Preview. Return to <doc:IMAP> for the source-folder index and access inventories.
 
 ## Walkthrough
 

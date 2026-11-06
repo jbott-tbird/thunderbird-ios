@@ -8,6 +8,43 @@ import NIOIMAPCore
 ///
 /// See [RFC 3501, section 2.3.2](https://www.rfc-editor.org/rfc/rfc3501.html#section-2.3.2).
 ///
+
+public typealias Flag = NIOIMAPCore.Flag
+
+/// ## Swift usage
+///
+/// ```swift
+/// let flag: Flag = .seen
+/// let label = flag.description
+/// ```
+///
+/// Obtain the protocol spelling of a flag for diagnostics. This does not mark any server message read;
+/// a STORE operation is needed for that state change.
+///
+/// ## Purpose
+///
+/// Provides the protocol spelling of a message flag for display and logging.
+///
+/// ## Overview
+///
+/// Use this representation in logging or when explaining a message's state. The string
+/// comes from NIOIMAP's flag conversion; this extension does not maintain local state
+/// or send a `STORE` command when a flag is displayed.
+///
+/// ## Protocol context
+///
+/// RFC 3501 section 2.3.2 distinguishes system flags such as Seen and Answered from
+/// user-defined keywords. Deleted marks a message for later removal; displaying or
+/// setting that flag is distinct from actually expunging the message.
+
+extension Flag: @retroactive CustomStringConvertible {
+
+    // MARK: CustomStringConvertible
+    /// A readable representation for display and logging.
+
+    public var description: String { String(self) }
+}
+
 /// @Comment {
 /// BEGIN GENERATED IMAP WALKTHROUGH: Extensions-Flag
 /// }
@@ -78,36 +115,3 @@ import NIOIMAPCore
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH
 /// }
-public typealias Flag = NIOIMAPCore.Flag
-
-/// ## Swift usage
-///
-/// ```swift
-/// let flag: Flag = .seen
-/// let label = flag.description
-/// ```
-///
-/// Obtain the protocol spelling of a flag for diagnostics. This does not mark any server message read;
-/// a STORE operation is needed for that state change.
-///
-/// ## Purpose
-///
-/// Provides the protocol spelling of a message flag for display and logging.
-///
-/// ## Overview
-///
-/// Use this representation in logging or when explaining a message's state. The string
-/// comes from NIOIMAP's flag conversion; this extension does not maintain local state
-/// or send a `STORE` command when a flag is displayed.
-///
-/// ## Protocol context
-///
-/// RFC 3501 section 2.3.2 distinguishes system flags such as Seen and Answered from
-/// user-defined keywords. Deleted marks a message for later removal; displaying or
-/// setting that flag is distinct from actually expunging the message.
-extension Flag: @retroactive CustomStringConvertible {
-
-    // MARK: CustomStringConvertible
-    /// A readable representation for display and logging.
-    public var description: String { String(self) }
-}
