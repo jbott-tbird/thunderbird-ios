@@ -17,8 +17,15 @@ GROUPS = ('Public API', 'Internal Implementation', 'Private Implementation Detai
 
 
 def article_id(file):
+    if str(file) == 'Commands/CapabilityCommand.swift':
+        return 'CapabilityCommand'
     parts = Path(file).with_suffix('').parts
     return '-'.join(parts) if len(parts) > 1 else 'Client-' + parts[0]
+
+
+def article_reference(file):
+    name = article_id(file)
+    return name
 
 
 def inventory():
@@ -82,6 +89,8 @@ def notice(entry):
 
 
 def effective_notice(entry, entries):
+    if entry['file'] == 'Commands/CapabilityCommand.swift' and entry['name'] == 'CapabilityCommand':
+        return ''
     text = notice(entry)
     if not text or entry.get('setter') or entry['kind'] in ('class', 'struct', 'enum', 'protocol', 'extension'):
         return text
@@ -224,7 +233,7 @@ def write_navigation(entries):
             guides = []
             for file in sorted({e['file'] for e in members}):
                 if not any(e['file'] == file and not e['owner'] and e['kind'] in ('class', 'struct', 'enum', 'protocol', 'typealias') for e in entries):
-                    guides.append('- <doc:' + article_id(file) + '>')
+                    guides.append('- <doc:' + article_reference(file) + '>')
             private_functions = [e for e in members if title == GROUPS[2] and not e['owner'] and e['kind'] == 'func' and e['access'] in ('private', 'fileprivate')]
             if private_functions:
                 content += ['', '### Functions', '']
@@ -250,9 +259,12 @@ def write_navigation(entries):
     guides_folder.mkdir(exist_ok=True)
     for file in sorted({e['file'] for e in entries}):
         owners = [e for e in entries if e['file'] == file and not e['owner'] and e['kind'] in ('class', 'struct', 'enum', 'protocol', 'typealias') and e['access'] not in ('private', 'fileprivate')]
+        if file == 'Commands/CapabilityCommand.swift':
+            (guides_folder / 'CapabilityHandler.md').unlink(missing_ok=True)
+            continue
         for owner in owners:
             # A documentation extension adds a walkthrough beneath the existing type.
-            (guides_folder / (owner['name'] + '.md')).write_text('# ``' + owner['name'] + '``\n\n## Topics\n\n### Walkthrough\n\n- <doc:' + article_id(file) + '>\n')
+            (guides_folder / (owner['name'] + '.md')).write_text('# ``' + owner['name'] + '``\n\n## Topics\n\n### Walkthrough\n\n- <doc:' + article_reference(file) + '>\n')
     landing += ['### Contributor workflow', '', '- <doc:ContributorWorkflow>', '']
     (CATALOG / 'IMAP.md').write_text('\n'.join(landing))
 

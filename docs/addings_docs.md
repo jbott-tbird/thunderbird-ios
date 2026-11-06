@@ -159,6 +159,10 @@ Document every Swift file under `Core/Sources/IMAP`, including private helpers a
 
 97. Fresh private documentation build and strict conversion passed with all 758-symbol/access/link checks. The generated navigator confirms Private Implementation Details now has a Client child containing TLSClientHandler, with no duplicate root function entry and no repeated access-group headings. Checked the internal-profile curation filter removes the private function link. Retained Core/.build/IMAP-contributors-20261106-092139.doccarchive; run-owned temporary artifacts were cleaned. Preparing the focused local commit.
 
+98. Moved the detailed CapabilityCommand struct header (warning, usage, purpose, overview, RFC context) and file-end walkthrough out of CapabilityCommand.swift into IMAP.docc/SymbolGuides/CapabilityCommand.md. DocC rejects a standalone CapabilityCommand.md article because its filename collides with the struct; using a documentation-extension title resolves that collision and renders the moved content directly on the symbol page. Kept a short source summary, response-handler header, and member contracts. Removed the redundant Commands-CapabilityCommand article and handler-to-command mirrored walkthrough link. Updated canonical path handling, generator exceptions/coverage, companion rendering, and archive checks so regeneration preserves the new layout. Strict conversion against existing graphs passed; the required fresh source build follows.
+
+99. Fresh private-profile documentation build and strict conversion passed with all 758-symbol/access/navigator checks. Inspected the rendered CapabilityCommand page and verified Warning, Swift usage, Purpose, Overview, Protocol context, and Walkthrough content, including Swift and IMAP code listings from the companion. Confirmed executable Swift is unchanged and the old standalone walkthrough page is absent. Retained Core/.build/IMAP-contributors-20261106-140256.doccarchive; run-owned temporary artifacts were cleaned. Preparing the focused local commit.
+
 ## Reusable procedure (candidate skill outline)
 
 - Resolve repository instructions and preserve existing edits.
