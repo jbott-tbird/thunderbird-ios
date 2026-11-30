@@ -73,7 +73,7 @@ struct CapabilityCommand: IMAPCommand {
     /// - Returns: The NIOIMAP command ready for encoding and transmission.
 
     func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
-        TaggedCommand(tag: tag, command: .capability)
+        TaggedCommand(tag: Command.Tag(stringLiteral: tag), command: .capability)
     }
 }
 

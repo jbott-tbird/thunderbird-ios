@@ -21,13 +21,15 @@ Generated from SwiftSyntax declarations by `python3 docs/generate_imap_companion
 | --- | --- |
 | ``Authentication`` | `public` |
 | ``Authentication/Mechanism`` | `public` |
+| `Authentication/oauthbearer` | `public` |
 | `Authentication/plain` | `public` |
 | `Authentication/xoauth2` | `public` |
 | ``Authentication/mechanism`` | `public` |
 | ``Authentication/user`` | `public` |
 | ``Authentication/description`` | `public` |
 | `AuthenticationMechanism` | `public` |
-| `AuthenticationMechanism/xOAuth2` | `public` |
+| `AuthenticationMechanism/oauthBearer` | `public` |
+| `AuthenticationMechanism/xoauth2` | `public` |
 | `AuthenticationMechanism/description` | `public` |
 
 ### Enums/ConnectionSecurity.swift
@@ -50,6 +52,7 @@ Generated from SwiftSyntax declarations by `python3 docs/generate_imap_companion
 | `IMAPError/alreadyConnected` | `public` |
 | `IMAPError/authenticationCredentialNotFound` | `public` |
 | `IMAPError/authenticationEncodingFailed` | `public` |
+| `IMAPError/authenticationFailed` | `public` |
 | `IMAPError/capabilityNotSupported` | `public` |
 | `IMAPError/commandFailed` | `public` |
 | `IMAPError/commandNotSupported` | `public` |
@@ -190,6 +193,17 @@ Generated from SwiftSyntax declarations by `python3 docs/generate_imap_companion
 | `Character/delimiter` | `public` |
 | `Character/wildcard` | `public` |
 
+### Models/AuthenticationFailure.swift
+
+| Declaration | Access |
+| --- | --- |
+| ``AuthenticationFailure`` | `public` |
+| ``AuthenticationFailure/status`` | `public` |
+| ``AuthenticationFailure/scope`` | `public` |
+| ``AuthenticationFailure/schemes`` | `public` |
+| ``AuthenticationFailure/openIDConfiguration`` | `public` |
+| ``AuthenticationFailure/description`` | `public` |
+
 ### Models/Capability.swift
 
 | Declaration | Access |
@@ -197,6 +211,8 @@ Generated from SwiftSyntax declarations by `python3 docs/generate_imap_companion
 | ``Capability`` | `public` |
 | ``Capability/condStore`` | `public` |
 | ``Capability/idle`` | `public` |
+| ``Capability/listExtended`` | `public` |
+| ``Capability/listStatus`` | `public` |
 | ``Capability/gmailExtensions`` | `public` |
 | ``Capability/mailboxSpecificAppendLimit`` | `public` |
 | ``Capability/objectID`` | `public` |

@@ -40,7 +40,10 @@ Connecting does not authenticate automatically; credentials may be supplied late
 
 Configuration: Server(.startTLS, hostname: `"imap.example.test"`, port: `143`)
 Stored intent: `STARTTLS`. Current behavior: bootstrap still inserts immediate TLS;
-there is no plaintext greeting followed by a `STARTTLS` command in this implementation.
+the client uses implicit TLS for this setting.
+
+Configuration: `Server(.none, hostname: "imap.example.test", port: 143)`
+The client starts IMAP on a plaintext connection.
 
 Capabilities and mailboxes are later server responses, not properties discovered
 while constructing Server. This model does not parse a server greeting.

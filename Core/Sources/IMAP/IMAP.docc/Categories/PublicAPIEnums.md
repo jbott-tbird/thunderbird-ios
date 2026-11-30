@@ -17,13 +17,15 @@ Public API symbols in the Enums category.
 | --- | --- | --- |
 | `Authentication` | `public` | `Enums/Authentication.swift` |
 | `Authentication/Mechanism` | `public` | `Enums/Authentication.swift` |
+| `Authentication/oauthbearer` | `public` | `Enums/Authentication.swift` |
 | `Authentication/plain` | `public` | `Enums/Authentication.swift` |
 | `Authentication/xoauth2` | `public` | `Enums/Authentication.swift` |
 | `Authentication/mechanism` | `public` | `Enums/Authentication.swift` |
 | `Authentication/user` | `public` | `Enums/Authentication.swift` |
 | `Authentication/description` | `public` | `Enums/Authentication.swift` |
 | `AuthenticationMechanism` | `public` | `Enums/Authentication.swift` |
-| `AuthenticationMechanism/xOAuth2` | `public` | `Enums/Authentication.swift` |
+| `AuthenticationMechanism/oauthBearer` | `public` | `Enums/Authentication.swift` |
+| `AuthenticationMechanism/xoauth2` | `public` | `Enums/Authentication.swift` |
 | `AuthenticationMechanism/description` | `public` | `Enums/Authentication.swift` |
 | `ConnectionSecurity` | `public` | `Enums/ConnectionSecurity.swift` |
 | `ConnectionSecurity/startTLS` | `public` | `Enums/ConnectionSecurity.swift` |
@@ -36,6 +38,7 @@ Public API symbols in the Enums category.
 | `IMAPError/alreadyConnected` | `public` | `Enums/IMAPError.swift` |
 | `IMAPError/authenticationCredentialNotFound` | `public` | `Enums/IMAPError.swift` |
 | `IMAPError/authenticationEncodingFailed` | `public` | `Enums/IMAPError.swift` |
+| `IMAPError/authenticationFailed` | `public` | `Enums/IMAPError.swift` |
 | `IMAPError/capabilityNotSupported` | `public` | `Enums/IMAPError.swift` |
 | `IMAPError/commandFailed` | `public` | `Enums/IMAPError.swift` |
 | `IMAPError/commandNotSupported` | `public` | `Enums/IMAPError.swift` |

@@ -88,7 +88,7 @@ struct RenameCommand: IMAPCommand {
     /// - Returns: The NIOIMAP command ready for encoding and transmission.
 
     func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
-        TaggedCommand(tag: tag, command: .rename(from: mailboxName, to: targetName, parameters: [:]))
+        TaggedCommand(tag: Command.Tag(stringLiteral: tag), command: .rename(from: mailboxName, to: targetName, parameters: [:]))
     }
 }
 

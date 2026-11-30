@@ -56,7 +56,9 @@ Illustrative exchanges; `C:` and `S:` indicate direction and are not wire bytes.
 Each exchange is independent; server wording and generated identifiers vary.
 
 Plain English: List names across the hierarchy from the empty reference, with subscription
-markers and mailbox counts.
+markers and mailbox counts. This example assumes the server advertises both `LIST-EXTENDED`
+and `LIST-STATUS`. Without `LIST-EXTENDED`, the client sends a plain `LIST`. With only
+`LIST-EXTENDED`, it requests subscription attributes.
 
 Result: two tuples. INBOX has an associated MailboxStatus; Archive's status is nil
 in this illustrative response. The / character is the server hierarchy delimiter.

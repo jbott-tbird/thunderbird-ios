@@ -83,6 +83,19 @@ public struct Capability: CustomStringConvertible, Equatable, Hashable, RawRepre
 
     public static var idle: Self { Capability(.idle) }
 
+    /// `LIST-EXTENDED`: lets `LIST` take selection and return options, such as `RETURN (SUBSCRIBED)`.
+    ///
+    /// A client must not send a `LIST` option to a server that doesn't advertise it.
+    /// See [RFC 5258, section 3](https://www.rfc-editor.org/rfc/rfc5258.html#section-3).
+
+    public static var listExtended: Self { Capability(.listExtended) }
+
+    /// `LIST-STATUS`: lets `LIST` return each mailbox's status, such as its unread count, through `RETURN (STATUS (...))`.
+    ///
+    /// See [RFC 5819](https://www.rfc-editor.org/rfc/rfc5819.html).
+
+    public static var listStatus: Self { Capability(.listStatus) }
+
     /// `X-GM-EXT-1`: enables Gmail labels, message/thread IDs, and search extensions.
     ///
     /// See [Gmail IMAP extensions](https://developers.google.com/workspace/gmail/imap/imap-extensions).
@@ -177,7 +190,7 @@ public struct Capability: CustomStringConvertible, Equatable, Hashable, RawRepre
     /// See [RFC 8438](https://www.rfc-editor.org/rfc/rfc8438.html).
 
     public static func status(_ status: Status) -> Self {
-        Capability(.status(NIOIMAPCore.Capability.StatusKind(status.rawValue)))
+        Capability(.status(NIOIMAPCore.Capability.StatusKind(stringLiteral: status.rawValue)))
     }
 
     /// Creates an authentication capability token, such as `AUTH=PLAIN`.

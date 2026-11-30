@@ -9,8 +9,7 @@
 /// let server = Server(security, hostname: "imap.example.test")
 /// ```
 ///
-/// This requests implicit TLS in the configuration. The current client bootstrap always installs TLS,
-/// including when another stored mode is chosen.
+/// This configures implicit TLS. Choose `.none` to open a plaintext connection.
 ///
 /// ## Purpose
 ///
@@ -25,16 +24,13 @@
 /// ## Protocol context
 ///
 /// RFC 2595 describes the `STARTTLS` upgrade; RFC 8314 describes implicit TLS, where the
-/// TLS handshake starts as soon as the socket connects. none represents no transport
-/// protection. These values express configuration intent only: the current IMAPClient
-/// pipeline always starts TLS rather than switching its behavior for each case.
-///
-/// The current IMAP client bootstrap always uses implicit TLS.
+/// TLS handshake starts as soon as the socket connects. The client uses implicit TLS for
+/// `.tls` and `.startTLS`, and opens a plaintext connection for `.none`.
 /// See [RFC 2595](https://www.rfc-editor.org/rfc/rfc2595.html) for `STARTTLS` and
 /// [RFC 8314](https://www.rfc-editor.org/rfc/rfc8314.html) for implicit TLS.
 
 public enum ConnectionSecurity: String, Codable, CaseIterable, CustomStringConvertible, Identifiable, Sendable {
-    /// Requests upgrading a plaintext connection using `STARTTLS`.
+    /// Represents a STARTTLS setting. The client currently opens it with implicit TLS.
 
     case startTLS = "STARTTLS"
 
@@ -103,8 +99,8 @@ public enum ConnectionSecurity: String, Codable, CaseIterable, CustomStringConve
 ///
 /// Conceptual `STARTTLS` exchange: clear greeting -> `STARTTLS` command -> TLS handshake.
 /// Conceptual implicit TLS exchange: TLS handshake -> encrypted IMAP greeting.
-/// These are protocol illustrations; the current bootstrap always uses the second path,
-/// including when the stored configuration requests startTLS or none.
+/// The bootstrap uses implicit TLS for `.tls` and `.startTLS`. With `.none`, IMAP begins on a plaintext
+/// connection.
 ///
 /// @Comment {
 /// END GENERATED IMAP WALKTHROUGH

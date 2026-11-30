@@ -97,7 +97,7 @@ struct UIDStoreCommand: IMAPCommand {
     /// - Returns: The NIOIMAP command ready for encoding and transmission.
 
     func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
-        TaggedCommand(tag: tag, command: .uidStore(.set(identifiers), [], data))
+        TaggedCommand(tag: Command.Tag(stringLiteral: tag), command: .uidStore(.set(identifiers), [], data))
     }
 }
 

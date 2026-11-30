@@ -53,8 +53,7 @@ import OSLog
 /// that the server made no changes.
 ///
 /// Commands are encoded by NIOIMAP and decoded by command-specific handlers.
-/// The current bootstrap always installs implicit TLS, regardless of the configured
-/// ``Server/connectionSecurity`` value.
+/// The bootstrap uses a plaintext pipeline for `.none` and implicit TLS for `.tls` and `.startTLS`.
 ///
 /// See [SwiftNIO IMAP](https://github.com/apple/swift-nio-imap) for the underlying protocol API.
 
@@ -128,15 +127,18 @@ public class IMAPClient {
         self.channel = nil
     }
 
-    /// Authenticates using explicit credentials or the server configuration.
+    /// Authenticates with the connected IMAP ``Server``.
     ///
-    /// `PLAIN` attempts `AUTHENTICATE` with `SASL-IR` and falls back to `LOGIN` on any error.
-    /// `XOAUTH2` is represented by the model but is not implemented by this client.
+    /// - Parameter authentication: Credentials to use. Pass `nil` to use the server configuration.
     ///
-    /// - Parameter authentication: Credentials to use; `nil` falls back to the server credentials.
-    /// - Throws: An IMAP error for missing credentials, unsupported authentication, or authentication failure.
-    ///
-    /// See [RFC 4959](https://www.rfc-editor.org/rfc/rfc4959.html) and [RFC 4616](https://www.rfc-editor.org/rfc/rfc4616.html).
+    /// - Throws: ``IMAPError/authenticationFailed(_:failure:)`` when the server rejects an `OAUTHBEARER` or `XOAUTH2`
+    ///   token, typically because it has expired. The rejection arrives as soon as the server sends it; `failure`
+    ///   carries the server's reason when it gave one.
+    /// - Throws: ``IMAPError/authenticationCredentialNotFound`` when no ``Authentication`` is provided or configured.
+    /// - Throws: ``IMAPError/capabilityNotSupported(_:)`` when the server doesn't advertise the OAuth mechanism.
+    /// - Throws: ``IMAPError/commandFailed(_:)`` for every other failure, including a timeout.
+    /// - Note: `PLAIN` credentials that `AUTHENTICATE` rejects are tried again with `LOGIN`, so a wrong password
+    ///   surfaces as the `LOGIN` command failing and not as `authenticationFailed`.
 
     public func authenticate(_ authentication: Authentication? = nil) async throws {
         guard let authentication: Authentication = authentication ?? server.authentication else {
@@ -144,9 +146,14 @@ public class IMAPClient {
         }
         logger?.info("Authenticating \(authentication)…")
         switch authentication {
+        case .oauthbearer:
+            try isSupported(.authenticate(.oauthBearer))
+            let capabilities: [Capability] = try await execute(command: AuthenticateCommand(authentication))
+            merge(capabilities: capabilities)
         case .xoauth2:
-            try isSupported(.authenticate(.xOAuth2))
-            throw IMAPError.commandNotSupported("AUTHENTICATE XOAUTH2")
+            try isSupported(.authenticate(.xoauth2))
+            let capabilities: [Capability] = try await execute(command: AuthenticateCommand(authentication))
+            merge(capabilities: capabilities)
         case .plain(let user, let password):
             do {
                 try isSupported(.saslIR)
@@ -247,14 +254,14 @@ public class IMAPClient {
     /// Lists mailboxes with optional status information.
     ///
     /// - Parameter wildcard: The `LIST` pattern character; `*` includes every hierarchy level and `%` limits matching to one level.
-    /// - Returns: Mailbox descriptions paired with any accompanying `STATUS` data.
+    /// - Returns: Mailbox descriptions paired with `STATUS` data when supplied by a server with `LIST-STATUS`.
     /// - Throws: An IMAP error if the command fails.
     ///
     /// See [RFC 3501, section 6.3.8](https://www.rfc-editor.org/rfc/rfc3501.html#section-6.3.8).
 
     public func list(wildcard: Character = .wildcard) async throws -> [(Mailbox, Mailbox.Status?)] {
         logger?.info("Listing mailboxes…")
-        return try await execute(command: ListCommand(wildcard: wildcard))
+        return try await execute(command: ListCommand(options: .standard.filtered(capabilities), wildcard: wildcard))
     }
 
     /// Selects a mailbox, requesting read/write access.
@@ -487,7 +494,7 @@ public class IMAPClient {
     /// Installs a response handler, sends a tagged command, and waits for its result.
     ///
     /// The handler is removed and timeout task cancelled on exit. Errors inside the
-    /// execution block, including timeout failures, are surfaced as a command failure.
+    /// execution block surface as command failures except for `authenticationFailed`, which is preserved.
     ///
     /// - Parameter command: The typed command defining the handler, timeout, and result.
     /// - Returns: The value produced by the command handler.
@@ -502,7 +509,7 @@ public class IMAPClient {
         }
         let promise: EventLoopPromise<T.Result> = channel.eventLoop.makePromise(of: T.Result.self)
         let tag: String = UUID().uuidString(1)  // Hold onto specific auto-generated tag
-        let handler: T.Handler = T.Handler(tag: tag, promise: promise)
+        let handler: T.Handler = command.handler(tag: tag, promise: promise)
         let seconds: Int64 = max(command.timeout, 1)
         let task: Scheduled = group.next().scheduleTask(in: .seconds(seconds)) {
             let error: IMAPError = .timedOut(seconds: seconds)
@@ -526,7 +533,8 @@ public class IMAPClient {
         } catch {
             promise.fail(error)
             logger?.error("\(error)")
-            throw IMAPError.commandFailed(command.description)
+            // Reported as "command failed", except a rejected credential, which callers must be able to recognize
+            throw IMAPError(error, executing: command)
         }
     }
 
@@ -563,7 +571,7 @@ public class IMAPClient {
         defer { task.cancel() }
         do {
             try await channel.pipeline.addHandler(idleHandler!).get()
-            let command: TaggedCommand = TaggedCommand(tag: tag, command: .idleStart)
+            let command: TaggedCommand = TaggedCommand(tag: Command.Tag(stringLiteral: tag), command: .idleStart)
             let message: IMAPClientHandler.Message = IMAPClientHandler.OutboundIn.part(.tagged(command))
             try await channel.writeAndFlush(message).get()
             return idleEvents
@@ -722,28 +730,26 @@ extension Character {
 ///
 /// This private helper is visible only in IMAPClient.swift. server, logger, and group are existing
 /// client configuration/lifecycle values; the async throwing example must not create an unmanaged
-/// second group. The factory installs implicit TLS regardless of the stored security mode.
+/// second group. The factory selects the transport using the stored security mode.
 ///
 /// ## Purpose
 ///
-/// Builds the NIO transport pipeline with implicit TLS and the IMAP codec.
+/// Builds the NIO transport pipeline with the IMAP codec and optional implicit TLS.
 ///
 /// ## Overview
 ///
-/// Use this factory when opening the socket so TLS and the NIOIMAP codec are installed
+/// Use this factory when opening the socket so the transport and IMAP handlers are installed
 /// before application commands are written. The server hostname is passed to TLS, and
 /// the caller's event-loop group owns the connection. The optional byte logger is present
 /// only as commented-out setup and is not currently part of the active pipeline.
 ///
 /// SwiftNIO supplies the bootstrap/pipeline API; SwiftNIO SSL supplies the TLS handler.
-/// The active pipeline corresponds to RFC 8314 implicit TLS, not RFC 2595 `STARTTLS`.
-/// The Server.connectionSecurity setting is not consulted, and forced handler/context
-/// construction can terminate if setup fails.
+/// The `.tls` and `.startTLS` modes use RFC 8314 implicit TLS. The `.none` mode sends plaintext.
 
 private extension ClientBootstrap {
     /// Creates a bootstrap with TLS and IMAP handlers.
     ///
-    /// The security setting is not consulted. TLS handler setup uses forced error handling.
+    /// TLS handler initialization errors propagate through the channel initializer.
     ///
     /// - Parameters:
     ///   - server: The endpoint whose hostname is used for TLS verification.
@@ -757,14 +763,21 @@ private extension ClientBootstrap {
         group: EventLoopGroup
     ) -> Self {
         Self(group: group).channelInitializer { channel in
-            try! channel.pipeline.syncOperations.addHandlers(
-                [
+            channel.eventLoop.makeCompletedFuture {
+                var handlers: [ChannelHandler] = [
                     // LoggingHandler(logger), // Enable byte-level logging
-                    TLSClientHandler(serverHostname: server.hostname),
                     IMAPClientHandler(parserOptions: .max)
                 ]
-            )
-            return channel.eventLoop.makeSucceededFuture(())
+                // TLS is a handler like any other, and it has to come first so that it wraps everything the IMAP
+                // handler reads and writes. Only add it when the server expects TLS: with `.none` the server speaks
+                // plain text from the first byte, so a TLS handshake would get no answer and the connection would
+                // never reach CAPABILITY. `.startTLS` gets the handler too, because STARTTLS isn't implemented here
+                // yet and those servers are connected to with TLS from the start.
+                if server.connectionSecurity != .none {
+                    handlers.insert(try TLSClientHandler(serverHostname: server.hostname), at: 0)
+                }
+                try channel.pipeline.syncOperations.addHandlers(handlers)
+            }
         }
     }
 }
@@ -804,14 +817,14 @@ private extension NIOSSLContext {
 ///
 /// Creates a TLS client handler with default certificate verification.
 ///
-/// Context or handler creation errors terminate via forced error handling.
+/// Handler creation throws if the supplied hostname is invalid.
 /// See [SwiftNIO SSL](https://github.com/apple/swift-nio-ssl) for TLS configuration behavior.
 ///
 /// - Parameter serverHostname: The hostname used for SNI and certificate hostname checks, when supplied.
 /// - Returns: The TLS handler.
 
-private func TLSClientHandler(serverHostname: String? = nil) -> NIOSSLClientHandler {
-    try! NIOSSLClientHandler(context: .ssl, serverHostname: serverHostname)
+private func TLSClientHandler(serverHostname: String? = nil) throws -> NIOSSLClientHandler {
+    try NIOSSLClientHandler(context: .ssl, serverHostname: serverHostname)
 }
 
 /// - Warning: This extension is not public. It groups IMAP implementation helpers whose default access is limited to this Swift source file.

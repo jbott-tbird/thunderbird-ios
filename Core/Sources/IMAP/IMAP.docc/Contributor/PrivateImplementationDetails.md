@@ -12,6 +12,14 @@ Private and file-private state, helpers, and restricted setters. Choose the priv
 
 Generated from SwiftSyntax declarations by `python3 docs/generate_imap_companion.py`. Compiler symbol graphs remain authoritative; implicit synthesized members and dependency APIs are outside this source inventory. Extensions are containers; their individual members are classified separately.
 
+### Commands/AuthenticateCommand.swift
+
+| Declaration | Access |
+| --- | --- |
+| ``AuthenticateHandler/capabilities`` | `internal; private(set)` |
+| ``AuthenticateHandler/failure`` | `internal; private(set)` |
+| `AuthenticateHandler/challengeResponse` | `private` |
+
 ### Commands/FetchCommand.swift
 
 | Declaration | Access |
@@ -45,6 +53,13 @@ Generated from SwiftSyntax declarations by `python3 docs/generate_imap_companion
 | Declaration | Access |
 | --- | --- |
 | ``StatusHandler/status`` | `internal; private(set)` |
+
+### Enums/Authentication.swift
+
+| Declaration | Access |
+| --- | --- |
+| `String` | `private` |
+| `String/saslName` | `fileprivate` |
 
 ### Handlers/IdleHandler.swift
 
@@ -83,6 +98,14 @@ Generated from SwiftSyntax declarations by `python3 docs/generate_imap_companion
 | `TLSClientHandler(serverHostname:)` | `private` |
 | `ResponseParser.Options` | `private` |
 | `ResponseParser.Options/max` | `fileprivate` |
+
+### Models/AuthenticationFailure.swift
+
+| Declaration | Access |
+| --- | --- |
+| `AuthenticationFailure/CodingKeys` | `private` |
+| `AuthenticationFailure/CodingKeys/status, scope, schemes` | `private` |
+| `AuthenticationFailure/CodingKeys/openIDConfiguration` | `private` |
 
 ### Models/Capability.swift
 

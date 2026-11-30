@@ -50,9 +50,9 @@ Wire base64 for those bytes: AGRlbW8Ac2VjcmV0. Description omits the password.
 These tokens advertise availability; they do not contain a password or prove login.
 A later tagged `OK` or `NO` determines whether the authentication attempt succeeded.
 
-Authentication.xoauth2(`"demo"`, token: `"fictional-token"`) selects `XOAUTH2` as a model
-value, but IMAPClient rejects this unimplemented path. Directly accessing its
-initialResponse currently terminates through fatalError rather than returning bytes.
+Authentication.xoauth2(`"demo"`, token: `"fictional-token"`) selects `XOAUTH2` and
+encodes the login name and bearer token. Use `Authentication.oauthbearer` for a
+server that advertises `AUTH=OAUTHBEARER`.
 
 ## References
 

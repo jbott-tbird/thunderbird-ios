@@ -26,6 +26,19 @@ Generated from SwiftSyntax declarations by `python3 docs/generate_imap_companion
 | ``AuthenticateCommand/Handler`` | `internal` |
 | ``AuthenticateCommand/name`` | `internal` |
 | ``AuthenticateCommand/tagged(_:)`` | `internal` |
+| ``AuthenticateCommand/handler(tag:promise:)`` | `internal` |
+| ``AuthenticateHandler`` | `internal` |
+| ``AuthenticateHandler/capabilities`` | `internal; private(set)` |
+| ``AuthenticateHandler/failure`` | `internal; private(set)` |
+| ``AuthenticateHandler/init(tag:promise:challengeResponse:)`` | `internal` |
+| ``AuthenticateHandler/InboundIn`` | `internal` |
+| ``AuthenticateHandler/InboundOut`` | `internal` |
+| ``AuthenticateHandler/Result`` | `internal` |
+| ``AuthenticateHandler/clientBug`` | `internal` |
+| ``AuthenticateHandler/promise`` | `internal` |
+| ``AuthenticateHandler/tag`` | `internal` |
+| ``AuthenticateHandler/init(tag:promise:)`` | `internal` |
+| ``AuthenticateHandler/channelRead(context:data:)`` | `internal` |
 
 ### Commands/CapabilityCommand.swift
 
@@ -132,9 +145,11 @@ Generated from SwiftSyntax declarations by `python3 docs/generate_imap_companion
 | ``IMAPCommand/name`` | `internal` |
 | `IMAPCommand/timeout` | `internal` |
 | ``IMAPCommand/tagged(_:)`` | `internal` |
+| `IMAPCommand/handler(tag:promise:)` | `internal` |
 | `IMAPCommand` | `internal` |
 | `IMAPCommand/timeout` | `internal` |
 | ``IMAPCommand/description`` | `internal` |
+| `IMAPCommand/handler(tag:promise:)` | `internal` |
 | ``IMAPCommandHandler`` | `internal` |
 | ``IMAPCommandHandler/Result`` | `internal` |
 | ``IMAPCommandHandler/init(tag:promise:)`` | `internal` |
@@ -175,6 +190,9 @@ Generated from SwiftSyntax declarations by `python3 docs/generate_imap_companion
 | ``ListHandler/tag`` | `internal` |
 | ``ListHandler/init(tag:promise:)`` | `internal` |
 | ``ListHandler/channelRead(context:data:)`` | `internal` |
+| `[ReturnOption]` | `internal` |
+| `[ReturnOption]/standard` | `internal` |
+| `[ReturnOption]/filtered(_:)` | `internal` |
 | `MailboxName` | `internal` |
 | `MailboxName/reference` | `internal` |
 | `MailboxPatterns` | `internal` |
@@ -421,12 +439,14 @@ Generated from SwiftSyntax declarations by `python3 docs/generate_imap_companion
 | Declaration | Access |
 | --- | --- |
 | ``Authentication/initialResponse`` | `internal` |
+| ``Authentication/challengeResponse`` | `internal` |
 
 ### Enums/IMAPError.swift
 
 | Declaration | Access |
 | --- | --- |
 | ``IMAPError/init(_:)`` | `internal` |
+| ``IMAPError/init(_:executing:)`` | `internal` |
 | ``IMAPError/capabilityNotSupported(_:)-type.method`` | `internal` |
 | ``IMAPError/commandFailed(_:)-type.method`` | `internal` |
 | ``IMAPError/commandNotSupported(_:)-type.method`` | `internal` |
@@ -511,6 +531,12 @@ Generated from SwiftSyntax declarations by `python3 docs/generate_imap_companion
 | Declaration | Access |
 | --- | --- |
 | `Character/prefix` | `internal` |
+
+### Models/AuthenticationFailure.swift
+
+| Declaration | Access |
+| --- | --- |
+| ``AuthenticationFailure/init(_:)`` | `internal` |
 
 ### Models/Capability.swift
 

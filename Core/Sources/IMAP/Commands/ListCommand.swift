@@ -34,8 +34,8 @@ import NIOIMAP
 /// internal. Constructing a command or calling `tagged(_:)` alone sends nothing. The executor installs
 /// its handler, assigns a tag, writes the command, and awaits the typed result. `C:` and `S:` in the
 /// comments label direction; they are not wire bytes. Replies and tags are illustrative. Public call
-/// site: `let mailboxes = try await client.list(wildcard: "*")`. The public method uses the default
-/// subscription and status return options, so its request is richer than this basic LIST.
+/// site: `let mailboxes = try await client.list(wildcard: "*")`. The public method filters
+/// subscription and status return options based on the server's advertised capabilities.
 ///
 /// ## Purpose
 ///
@@ -51,8 +51,8 @@ import NIOIMAP
 ///
 /// RFC 3501 defines `LIST` names, attributes, and hierarchy delimiters. RFC 5258 adds
 /// return options such as `SUBSCRIBED`, and RFC 5819 adds accompanying `STATUS` data.
-/// The defaults request subscription information for matching mailboxes, not a filter
-/// that returns only subscribed mailboxes. ListHandler pairs each description with
+/// `SUBSCRIBED` adds subscription information for matching mailboxes. ListHandler pairs each
+/// description with
 /// status for the same mailbox name, leaving that tuple's status nil if absent.
 ///
 /// See [RFC 3501, section 6.3.8](https://www.rfc-editor.org/rfc/rfc3501.html#section-6.3.8).
@@ -71,20 +71,10 @@ struct ListCommand: IMAPCommand {
     /// Creates the `LIST` command.
     ///
     /// - Parameters:
-    ///   - options: `LIST` return options; defaults to subscription information and message counts.
+    ///   - options: `LIST` return options supported by the server.
     ///   - wildcard: The `LIST` pattern character, such as `*` for all hierarchy levels.
 
-    init(
-        options: [ReturnOption] = [
-            .subscribed,
-            .statusOption([
-                .messageCount,
-                .recentCount,
-                .unseenCount
-            ])
-        ],
-        wildcard: Character
-    ) {
+    init(options: [ReturnOption], wildcard: Character) {
         self.options = options
         self.wildcard = wildcard
     }
@@ -108,7 +98,7 @@ struct ListCommand: IMAPCommand {
     /// - Returns: The NIOIMAP command ready for encoding and transmission.
 
     func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
-        TaggedCommand(tag: tag, command: .list(nil, reference: .reference, .mailbox(wildcard), options))
+        TaggedCommand(tag: Command.Tag(stringLiteral: tag), command: .list(nil, reference: .reference, .mailbox(wildcard), options))
     }
 }
 
@@ -231,8 +221,45 @@ class ListHandler: IMAPCommandHandler, @unchecked Sendable {
 /// ## Swift usage
 ///
 /// ```swift
+/// let options: [ReturnOption] = .standard.filtered(capabilities)
+/// ```
+///
+/// Pass the server's advertised capabilities before constructing a ListCommand.
+///
+/// ## Purpose
+///
+/// Choose subscription and status options supported by the server.
+
+extension [ReturnOption] {
+
+    /// Return subscription state and message counts with every listed mailbox.
+
+    static let standard: Self = [
+        .subscribed,
+        .statusOption(.standard)
+    ]
+
+    // Filter unsupported return options according to server capabilities
+    func filtered(_ capabilities: Set<Capability>) -> Self {
+        guard capabilities.contains(.listExtended) else {
+            return []  // Server only accepts `LIST` without a `RETURN` clause
+        }
+        return filter { option in
+            switch option {
+            case .statusOption: capabilities.contains(.listStatus)
+            default: true
+            }
+        }
+    }
+}
+
+/// - Warning: This extension is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
+///
+/// ## Swift usage
+///
+/// ```swift
 /// let reference: MailboxName = .reference
-/// let command = ListCommand(wildcard: "*")
+/// let command = ListCommand(options: [], wildcard: "*")
 /// ```
 ///
 /// Inside the IMAP module, the empty reference is used by ListCommand to evaluate its wildcard from the
@@ -353,7 +380,9 @@ extension MailboxPatterns {
 /// Each exchange is independent; server wording and generated identifiers vary.
 ///
 /// Plain English: List names across the hierarchy from the empty reference, with subscription
-/// markers and mailbox counts.
+/// markers and mailbox counts. This example assumes the server advertises both `LIST-EXTENDED`
+/// and `LIST-STATUS`. Without `LIST-EXTENDED`, the client sends a plain `LIST`. With only
+/// `LIST-EXTENDED`, it requests subscription attributes.
 ///
 /// Result: two tuples. INBOX has an associated MailboxStatus; Archive's status is nil
 /// in this illustrative response. The / character is the server hierarchy delimiter.

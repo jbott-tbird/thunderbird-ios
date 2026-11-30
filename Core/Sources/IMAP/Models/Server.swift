@@ -15,7 +15,7 @@
 /// ```
 ///
 /// Configure a fictional endpoint and optional default credentials without connecting or
-/// authenticating. The actual client bootstrap currently always uses implicit TLS.
+/// authenticating. Use `.none` to configure a plaintext connection.
 ///
 /// ## Purpose
 ///
@@ -33,14 +33,11 @@
 /// RFC 8314 describes implicit TLS for IMAP, conventionally on port 993; RFC 2595 describes
 /// `STARTTLS` on an initially clear connection. Those are different transport handshakes.
 /// See [RFC 2595](https://www.rfc-editor.org/rfc/rfc2595.html) for the upgrade exchange.
-/// Although this model stores all security choices, the present bootstrap always inserts
-/// a TLS handler and does not implement the requested `STARTTLS` or plaintext alternative.
-///
-/// The current client transport always uses implicit TLS, irrespective of the stored security mode.
+/// The bootstrap uses plaintext for `.none` and implicit TLS for both `.tls` and `.startTLS`.
 /// See [RFC 8314, section 3.2](https://www.rfc-editor.org/rfc/rfc8314.html#section-3.2).
 
 public struct Server: CustomStringConvertible, Equatable, Sendable {
-    /// The requested security mode; the current bootstrap always installs implicit TLS.
+    /// The security mode the client uses to configure the transport.
 
     public let connectionSecurity: ConnectionSecurity
 
@@ -121,7 +118,10 @@ public struct Server: CustomStringConvertible, Equatable, Sendable {
 ///
 /// Configuration: Server(.startTLS, hostname: `"imap.example.test"`, port: `143`)
 /// Stored intent: `STARTTLS`. Current behavior: bootstrap still inserts immediate TLS;
-/// there is no plaintext greeting followed by a `STARTTLS` command in this implementation.
+/// the client uses implicit TLS for this setting.
+///
+/// Configuration: `Server(.none, hostname: "imap.example.test", port: 143)`
+/// The client starts IMAP on a plaintext connection.
 ///
 /// Capabilities and mailboxes are later server responses, not properties discovered
 /// while constructing Server. This model does not parse a server greeting.

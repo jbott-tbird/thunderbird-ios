@@ -6,6 +6,7 @@ Internal Implementation symbols in the Handlers category.
 
 ### Types
 
+- ``AuthenticateHandler``
 - ``CapabilityHandler``
 - ``ExamineHandler``
 - ``FetchHandler``
@@ -23,6 +24,18 @@ Internal Implementation symbols in the Handlers category.
 
 | Declaration | Access | Source |
 | --- | --- | --- |
+| `AuthenticateHandler` | `internal` | `Commands/AuthenticateCommand.swift` |
+| `AuthenticateHandler/capabilities` | `internal; private(set)` | `Commands/AuthenticateCommand.swift` |
+| `AuthenticateHandler/failure` | `internal; private(set)` | `Commands/AuthenticateCommand.swift` |
+| `AuthenticateHandler/init(tag:promise:challengeResponse:)` | `internal` | `Commands/AuthenticateCommand.swift` |
+| `AuthenticateHandler/InboundIn` | `internal` | `Commands/AuthenticateCommand.swift` |
+| `AuthenticateHandler/InboundOut` | `internal` | `Commands/AuthenticateCommand.swift` |
+| `AuthenticateHandler/Result` | `internal` | `Commands/AuthenticateCommand.swift` |
+| `AuthenticateHandler/clientBug` | `internal` | `Commands/AuthenticateCommand.swift` |
+| `AuthenticateHandler/promise` | `internal` | `Commands/AuthenticateCommand.swift` |
+| `AuthenticateHandler/tag` | `internal` | `Commands/AuthenticateCommand.swift` |
+| `AuthenticateHandler/init(tag:promise:)` | `internal` | `Commands/AuthenticateCommand.swift` |
+| `AuthenticateHandler/channelRead(context:data:)` | `internal` | `Commands/AuthenticateCommand.swift` |
 | `CapabilityHandler` | `internal` | `Commands/CapabilityCommand.swift` |
 | `CapabilityHandler/InboundIn` | `internal` | `Commands/CapabilityCommand.swift` |
 | `CapabilityHandler/InboundOut` | `internal` | `Commands/CapabilityCommand.swift` |

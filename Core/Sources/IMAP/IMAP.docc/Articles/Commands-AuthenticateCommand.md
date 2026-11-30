@@ -4,7 +4,7 @@ Read the concrete inputs, protocol syntax, and parsed results associated with Au
 
 ## Code connection
 
-This walkthrough documents ``AuthenticateCommand`` in `Core/Sources/IMAP/Commands/AuthenticateCommand.swift`. Read the declaration-attached usage, API contracts, and access notices on those symbol pages, including in Documentation Preview. Return to <doc:IMAP> for the source-folder index and access inventories.
+This walkthrough documents ``AuthenticateCommand``, ``AuthenticateHandler`` in `Core/Sources/IMAP/Commands/AuthenticateCommand.swift`. Read the declaration-attached usage, API contracts, and access notices on those symbol pages, including in Documentation Preview. Return to <doc:IMAP> for the source-folder index and access inventories.
 
 ## Walkthrough
 
@@ -57,10 +57,11 @@ credentials described above.
 
 The base64 payload represents NUL + demo + NUL + secret (fictional credentials).
 Result: capabilities `IMAP4rev1` and `IDLE` from the untagged list.
-With only a tagged `OK`, the collected array is empty. An `OK` [`CAPABILITY` ...]
-response code is not extracted by the current CapabilityHandler.
+The handler also reads capabilities from the tagged `OK` response code. If the server
+omits capabilities from both responses, the handler returns an empty array.
 
-Result: handler failure; IMAPClient.authenticate attempts `LOGIN` as its fallback.
+For the rejected `PLAIN` attempt, IMAPClient.authenticate tries `LOGIN`. A rejected
+OAuth token surfaces as `IMAPError.authenticationFailed`, with the decoded server challenge when available.
 
 ## References
 

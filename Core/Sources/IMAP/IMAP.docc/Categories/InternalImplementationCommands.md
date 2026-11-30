@@ -42,6 +42,7 @@ Internal Implementation symbols in the Commands category.
 | `AuthenticateCommand/Handler` | `internal` | `Commands/AuthenticateCommand.swift` |
 | `AuthenticateCommand/name` | `internal` | `Commands/AuthenticateCommand.swift` |
 | `AuthenticateCommand/tagged(_:)` | `internal` | `Commands/AuthenticateCommand.swift` |
+| `AuthenticateCommand/handler(tag:promise:)` | `internal` | `Commands/AuthenticateCommand.swift` |
 | `CapabilityCommand` | `internal` | `Commands/CapabilityCommand.swift` |
 | `CapabilityCommand/Result` | `internal` | `Commands/CapabilityCommand.swift` |
 | `CapabilityCommand/Handler` | `internal` | `Commands/CapabilityCommand.swift` |
@@ -91,9 +92,11 @@ Internal Implementation symbols in the Commands category.
 | `IMAPCommand/name` | `internal` | `Commands/IMAPCommand.swift` |
 | `IMAPCommand/timeout` | `internal` | `Commands/IMAPCommand.swift` |
 | `IMAPCommand/tagged(_:)` | `internal` | `Commands/IMAPCommand.swift` |
+| `IMAPCommand/handler(tag:promise:)` | `internal` | `Commands/IMAPCommand.swift` |
 | `IMAPCommand` | `internal` | `Commands/IMAPCommand.swift` |
 | `IMAPCommand/timeout` | `internal` | `Commands/IMAPCommand.swift` |
 | `IMAPCommand/description` | `internal` | `Commands/IMAPCommand.swift` |
+| `IMAPCommand/handler(tag:promise:)` | `internal` | `Commands/IMAPCommand.swift` |
 | `Int64` | `internal` | `Commands/IMAPCommand.swift` |
 | `Int64/timeout` | `internal` | `Commands/IMAPCommand.swift` |
 | `Response` | `internal` | `Commands/IMAPCommand.swift` |
@@ -108,6 +111,9 @@ Internal Implementation symbols in the Commands category.
 | `ListCommand/Handler` | `internal` | `Commands/ListCommand.swift` |
 | `ListCommand/name` | `internal` | `Commands/ListCommand.swift` |
 | `ListCommand/tagged(_:)` | `internal` | `Commands/ListCommand.swift` |
+| `[ReturnOption]` | `internal` | `Commands/ListCommand.swift` |
+| `[ReturnOption]/standard` | `internal` | `Commands/ListCommand.swift` |
+| `[ReturnOption]/filtered(_:)` | `internal` | `Commands/ListCommand.swift` |
 | `MailboxName` | `internal` | `Commands/ListCommand.swift` |
 | `MailboxName/reference` | `internal` | `Commands/ListCommand.swift` |
 | `MailboxPatterns` | `internal` | `Commands/ListCommand.swift` |

@@ -92,7 +92,7 @@ struct StatusCommand: IMAPCommand {
     /// - Returns: The NIOIMAP command ready for encoding and transmission.
 
     func tagged(_ tag: String) -> NIOIMAPCore.TaggedCommand {
-        TaggedCommand(tag: tag, command: .status(mailboxName, attributes))
+        TaggedCommand(tag: Command.Tag(stringLiteral: tag), command: .status(mailboxName, attributes))
     }
 }
 

@@ -43,8 +43,7 @@ ssl resolves to the tls case rather than a separate wire protocol choice.
 
 Conceptual `STARTTLS` exchange: clear greeting -> `STARTTLS` command -> TLS handshake.
 Conceptual implicit TLS exchange: TLS handshake -> encrypted IMAP greeting.
-These are protocol illustrations; the current bootstrap always uses the second path,
-including when the stored configuration requests startTLS or none.
+The bootstrap uses implicit TLS for `.tls` and `.startTLS`. With `.none`, IMAP begins on a plaintext connection.
 
 ## References
 

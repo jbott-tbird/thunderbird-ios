@@ -81,6 +81,7 @@ protocol IMAPCommand: CustomStringConvertible, Equatable where Result: Sendable 
     /// - Returns: A tagged NIOIMAP command.
 
     func tagged(_ tag: String) -> TaggedCommand  // NIOIMAP command
+    func handler(tag: String, promise: EventLoopPromise<Result>) -> Handler  // Handler for one execution
 }
 
 /// - Warning: This extension is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.
@@ -117,6 +118,12 @@ extension IMAPCommand {
     /// A readable representation for display and logging.
 
     var description: String { "\(name) command" }
+
+    // Most handlers need nothing from the command they serve. A command whose handler does (`AuthenticateCommand`
+    // tells its handler how to answer a server challenge) provides its own implementation.
+    func handler(tag: String, promise: EventLoopPromise<Result>) -> Handler {
+        Handler(tag: tag, promise: promise)
+    }
 }
 
 /// - Warning: This protocol is not public. It is part of the internal implementation of the IMAP module and can be used only within that module.

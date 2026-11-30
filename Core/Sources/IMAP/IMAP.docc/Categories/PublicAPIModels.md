@@ -6,6 +6,7 @@ Public API symbols in the Models category.
 
 ### Types
 
+- ``AuthenticationFailure``
 - ``Capability``
 - ``Envelope``
 - ``InternetMessageDate``
@@ -18,9 +19,17 @@ Public API symbols in the Models category.
 
 | Declaration | Access | Source |
 | --- | --- | --- |
+| `AuthenticationFailure` | `public` | `Models/AuthenticationFailure.swift` |
+| `AuthenticationFailure/status` | `public` | `Models/AuthenticationFailure.swift` |
+| `AuthenticationFailure/scope` | `public` | `Models/AuthenticationFailure.swift` |
+| `AuthenticationFailure/schemes` | `public` | `Models/AuthenticationFailure.swift` |
+| `AuthenticationFailure/openIDConfiguration` | `public` | `Models/AuthenticationFailure.swift` |
+| `AuthenticationFailure/description` | `public` | `Models/AuthenticationFailure.swift` |
 | `Capability` | `public` | `Models/Capability.swift` |
 | `Capability/condStore` | `public` | `Models/Capability.swift` |
 | `Capability/idle` | `public` | `Models/Capability.swift` |
+| `Capability/listExtended` | `public` | `Models/Capability.swift` |
+| `Capability/listStatus` | `public` | `Models/Capability.swift` |
 | `Capability/gmailExtensions` | `public` | `Models/Capability.swift` |
 | `Capability/mailboxSpecificAppendLimit` | `public` | `Models/Capability.swift` |
 | `Capability/objectID` | `public` | `Models/Capability.swift` |
